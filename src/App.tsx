@@ -4,7 +4,7 @@ import { LayoutDashboard, Package, Warehouse, Building2, FileText, Scale, Menu, 
 import { ToastProvider } from '@/components/Toast';
 import { ThemeProvider, useTheme } from '@/lib/theme';
 import { AuthProvider, useAuth } from '@/lib/auth';
-import { fetchLowStockAlerts } from '@/lib/stock';
+import NotificationCenter from '@/components/NotificationCenter';
 import LoginPage from '@/pages/LoginPage';
 import Dashboard from '@/pages/Dashboard';
 import ItemsPage from '@/pages/ItemsPage';
@@ -98,22 +98,6 @@ function AppContent() {
   };
 
   const canSeeDashboardAlerts = !!user && !loading && hasPermission('dashboard', 'view') && hasPermission('items','view') && hasPermission('balances', 'view') && hasPermission('warehouses', 'view');
-
-  useEffect(() => {
-    if (!canSeeDashboardAlerts) return;
-    let mounted = true;
-    const loadAlerts = async () => {
-      try {
-        const alerts = await fetchLowStockAlerts();
-        if (mounted) setAlertCount(alerts.length);
-      } catch {
-        if (mounted) setAlertCount(0);
-      }
-    };
-    loadAlerts();
-    const interval = setInterval(loadAlerts, 30000);
-    return () => { mounted = false; clearInterval(interval); };
-  }, [canSeeDashboardAlerts, user?.id]);
 
   const transactionTypes: TransactionType[] = ['receipt', 'issue', 'return', 'transfer_wh', 'transfer_dept'];
   const canViewTransactions = transactionTypes.some(type => hasTransactionTypePermission(type, 'view'));
@@ -272,6 +256,7 @@ function AppContent() {
             <span className="font-medium text-gray-700 dark:text-slate-200">{currentPageLabel}</span>
           </div>
           <GlobalSearch onNavigate={navigate} onOpenVoucher={openVoucher} />
+          <NotificationCenter key={user.id + ':' + canSeeDashboardAlerts} canSeeStock={canSeeDashboardAlerts} onStockCount={setAlertCount} onOpenBalances={() => navigate('balances')} />
           <button
             onClick={toggle}
             className="p-2 text-gray-600 dark:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg transition-colors"
