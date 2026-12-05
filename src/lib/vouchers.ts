@@ -4,10 +4,11 @@ import { inventorySessionsEnabled } from './inventorySession';
 import { notifyStockChanged } from './stock';
 import { writeDablakNotes, type DablakFields } from './dablak';
 
+// Read headers and lines separately so a bulk voucher cannot make the entire
+// voucher list exceed the API statement timeout or truncate embedded rows.
 const voucherLineSelect = `
-  id, item_id, quantity, quantity2, quantity3, notes, line_no, status, transaction_type,
-  warehouse_id, to_warehouse_id, department_id, to_department_id,
-  items:transactions_item_id_fkey(name, code, unit)
+  id, voucher_id, item_id, quantity, quantity2, quantity3, notes, line_no, status, transaction_type,
+  warehouse_id, to_warehouse_id, department_id, to_department_id
 `;
 
 const voucherSelect = `
@@ -15,44 +16,83 @@ const voucherSelect = `
   warehouses:vouchers_warehouse_id_fkey(name, code),
   to_warehouses:vouchers_to_warehouse_id_fkey(name, code),
   departments:vouchers_department_id_fkey(name, code),
-  to_departments:vouchers_to_department_id_fkey(name, code),
-  lines:transactions(
-    ${voucherLineSelect}
-  )
+  to_departments:vouchers_to_department_id_fkey(name, code)
 `;
+
+type VoucherHeader = Omit<Voucher, 'lines'>;
+type RawVoucherLine = Omit<VoucherLine, 'items'> & { voucher_id: string };
+type ItemSummary = NonNullable<VoucherLine['items']> & { id: string };
+
+function isReadTimeout(error: { code?: string; message?: string }) {
+  return error.code === '57014' || /statement timeout|timed out/i.test(error.message ?? '');
+}
+
+async function fetchVoucherLines(headers: VoucherHeader[]): Promise<Voucher[]> {
+  if (!headers.length) return [];
+  const raw: RawVoucherLine[] = [];
+  // Keep the URL and each result small, especially with per-row access checks.
+  for (let start = 0; start < headers.length; start += 30) {
+    const ids = headers.slice(start, start + 30).map(v => v.id);
+    let offset = 0;
+    let size = 50;
+    for (;;) {
+      const { data, error } = await supabase.from('transactions').select(voucherLineSelect)
+        .in('voucher_id', ids).order('voucher_id').order('line_no').order('id')
+        .range(offset, offset + size - 1);
+      if (error) {
+        if (isReadTimeout(error) && size > 10) { size = Math.max(10, Math.floor(size / 2)); continue; }
+        throw error;
+      }
+      const page = (data ?? []) as unknown as RawVoucherLine[];
+      raw.push(...page);
+      offset += page.length;
+      if (page.length < size) break;
+    }
+  }
+
+  const itemIds = [...new Set(raw.map(line => line.item_id))];
+  const items = new Map<string, ItemSummary>();
+  for (let start = 0; start < itemIds.length; start += 25) {
+    const { data, error } = await supabase.from('items').select('id,name,code,unit')
+      .in('id', itemIds.slice(start, start + 25));
+    if (error) throw error;
+    for (const item of (data ?? []) as unknown as ItemSummary[]) items.set(item.id, item);
+  }
+  const grouped = new Map<string, VoucherLine[]>();
+  for (const { voucher_id, ...line } of raw) {
+    const item = items.get(line.item_id);
+    const lines = grouped.get(voucher_id) ?? [];
+    lines.push({ ...line, items: item ? { name: item.name, code: item.code, unit: item.unit } : null });
+    grouped.set(voucher_id, lines);
+  }
+  return headers.map(v => ({ ...v, lines: (grouped.get(v.id) ?? []).sort((a, b) => a.line_no - b.line_no) }));
+}
 
 export async function fetchVouchers(types?: TransactionType[]): Promise<Voucher[]> {
   if (types?.length === 0) return [];
-  const query = supabase
-    .from('vouchers')
-    .select(voucherSelect)
-    .order('created_at', { ascending: false });
-  const { data, error } = await (types ? query.in('voucher_type', types) : query);
-  if (error) throw error;
-  const vouchers = (data ?? []) as unknown as Voucher[];
-  return vouchers.map((v) => ({
-    ...v,
-    lines: [...v.lines].sort((a, b) => a.line_no - b.line_no),
-  }));
+  const headers: VoucherHeader[] = [];
+  let size = 30;
+  for (;;) {
+    const query = supabase.from('vouchers').select(voucherSelect)
+      .order('created_at', { ascending: false }).order('id')
+      .range(headers.length, headers.length + size - 1);
+    const { data, error } = await (types ? query.in('voucher_type', types) : query);
+    if (error) {
+      if (isReadTimeout(error) && size > 5) { size = Math.max(5, Math.floor(size / 2)); continue; }
+      throw error;
+    }
+    const page = (data ?? []) as unknown as VoucherHeader[];
+    headers.push(...page);
+    if (page.length < size) break;
+  }
+  return fetchVoucherLines(headers);
 }
 
 export async function fetchVoucherById(id: string): Promise<Voucher> {
   const { data, error } = await supabase.from('vouchers').select(voucherSelect).eq('id', id).single();
   if (error) throw error;
-  const voucher = data as unknown as Voucher;
-  if (voucher.lines.length < 1000) return { ...voucher, lines: [...voucher.lines].sort((a,b) => a.line_no-b.line_no) };
-
-  // PostgREST commonly caps embedded results at 1,000. Fetch all rows before editing.
-  const lines: VoucherLine[] = [];
-  const pageSize = 500;
-  for (;;) {
-    const { data: rows, error: lineError } = await supabase.from('transactions').select(voucherLineSelect)
-      .eq('voucher_id',id).order('line_no').order('id').range(lines.length,lines.length+pageSize-1);
-    if (lineError) throw lineError;
-    const page = (rows ?? []) as unknown as VoucherLine[];
-    lines.push(...page);
-    if (page.length < pageSize) return { ...voucher, lines };
-  }
+  const [voucher] = await fetchVoucherLines([data as unknown as VoucherHeader]);
+  return voucher;
 }
 
 export function hasHistoricalVoucherFractions(voucher?: Voucher | null): boolean {
