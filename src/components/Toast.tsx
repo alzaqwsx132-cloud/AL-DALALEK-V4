@@ -27,6 +27,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const show = useCallback((message: string, type: ToastType = 'success') => {
     const id = crypto.randomUUID();
     setToasts((prev) => [...prev, { id, message, type }]);
+    if (type === 'error') window.dispatchEvent(new CustomEvent('dalalek-operation-error', { detail: message }));
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 4000);
