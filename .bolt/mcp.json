@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "shaders": {
+      "enabled": false
+    },
+    "miro": {
+      "enabled": false
+    },
+    "github": {
+      "enabled": false
+    }
+  }
+}

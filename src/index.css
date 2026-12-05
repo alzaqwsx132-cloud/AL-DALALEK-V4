@@ -1,0 +1,384 @@
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+.field-label { display: block; margin-bottom: 6px; font-size: 0.75rem; font-weight: 600; color: #475569; }
+.dark .field-label { color: #cbd5e1; }
+
+:root {
+  font-family: 'Cairo', sans-serif;
+}
+
+body {
+  font-family: 'Cairo', sans-serif;
+}
+
+* {
+  font-family: 'Cairo', sans-serif;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+.dark ::-webkit-scrollbar-track {
+  background: #1e293b;
+}
+.dark ::-webkit-scrollbar-thumb {
+  background: #475569;
+}
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
+}
+
+/* Smooth transitions */
+.transition-all {
+  transition-property: all;
+  transition-duration: 200ms;
+  transition-timing-function: ease;
+}
+
+/* Table row hover */
+.table-row:hover {
+  background-color: #f8fafc;
+}
+.dark .table-row:hover {
+  background-color: #1e293b;
+}
+
+/* Animation for modal */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes slideUp {
+  from { transform: translateY(20px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.animate-fade-in {
+  animation: fadeIn 200ms ease-out;
+}
+.animate-slide-up {
+  animation: slideUp 250ms ease-out;
+}
+
+/* Toast animation */
+@keyframes slideInLeft {
+  from { transform: translateX(-100%); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+.animate-slide-in {
+  animation: slideInLeft 300ms ease-out;
+}
+
+@media screen {
+  html.dark {
+    color-scheme: dark;
+    background: #111827;
+    color: #f1f5f9;
+  }
+  .dark input::placeholder,
+  .dark textarea::placeholder {
+    color: #a5b3c6;
+    opacity: 1;
+  }
+  .dark option {
+    background-color: #334155;
+    color: #f1f5f9;
+  }
+  .dark :is(button, input, select, textarea, a):focus-visible {
+    outline: 2px solid #93c5fd;
+    outline-offset: 2px;
+  }
+}
+
+/* Print styles - ensure full page content prints */
+@media print {
+  @page {
+    size: A4;
+    margin: 0.5cm;
+  }
+  html, body, #root {
+    background: white !important;
+    color: black !important;
+    font-size: 10px;
+  }
+  body {
+    overflow: visible !important;
+  }
+  #root,
+  #root > div,
+  main {
+    min-height: 0 !important;
+    height: auto !important;
+  }
+  main {
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+  /* Keep reports compact enough to avoid an almost-empty final page. */
+  table {
+    width: 100% !important;
+    font-size: 8px !important;
+  }
+  th, td {
+    padding: 3px 5px !important;
+    line-height: 1.25 !important;
+  }
+  h1, h2, h3, p {
+    line-height: 1.25 !important;
+  }
+  .print-table,
+  .print-table > div,
+  .overflow-hidden,
+  .overflow-x-auto,
+  .overflow-y-auto {
+    overflow: visible !important;
+    break-inside: auto !important;
+  }
+  [class*="bg-white"],
+  [class*="bg-slate-800"],
+  [class*="bg-slate-700"],
+  [class*="bg-gray-50"],
+  [class*="bg-gray-100"] {
+    background: white !important;
+  }
+  [class*="text-gray-"],
+  [class*="text-slate-"] {
+    color: #111827 !important;
+  }
+  [class*="border-gray-"],
+  [class*="border-slate-"] {
+    border-color: #d1d5db !important;
+  }
+  .dark [class*="dark:bg-"] {
+    background-color: white !important;
+  }
+  .dark [class*="dark:text-"] {
+    color: #111827 !important;
+  }
+  .dark [class*="dark:border-"] {
+    border-color: #d1d5db !important;
+  }
+  .print-table {
+    zoom: 0.8;
+    width: 125% !important;
+  }
+  .print-table tbody tr {
+    break-inside: avoid;
+  }
+  .print\:hidden {
+    display: none !important;
+  }
+  .print\:block {
+    display: block !important;
+  }
+  .print\:border-0 {
+    border: 0 !important;
+  }
+  .print\:border-b-2 {
+    border-bottom: 2px solid #333 !important;
+  }
+  .print\:border-t-2 {
+    border-top: 2px solid #333 !important;
+  }
+  .print\:border-gray-300 {
+    border-color: #333 !important;
+  }
+  .print\:grid-cols-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+  .print\:flex {
+    display: flex !important;
+  }
+  .print\:justify-between {
+    justify-content: space-between !important;
+  }
+  .print\:divide-gray-200 > * + * {
+    border-color: #ccc !important;
+  }
+  /* Ensure tables don't break across pages awkwardly */
+  table { page-break-inside: auto; }
+  tr { page-break-inside: avoid; page-break-after: auto; }
+  thead { display: table-header-group; }
+  /* Ensure colors print */
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  /* Hide dark mode in print */
+  .dark,
+  .dark body,
+  .dark main,
+  .dark .bg-white,
+  .dark .bg-slate-800,
+  .dark .bg-slate-700,
+  .dark .bg-slate-700\/50,
+  .dark .bg-gray-50,
+  .dark .bg-gray-100 {
+    background: white !important;
+    color: black !important;
+  }
+  .dark .text-gray-800,
+  .dark .text-gray-700,
+  .dark .text-gray-600,
+  .dark .text-gray-500,
+  .dark .text-slate-100,
+  .dark .text-slate-200,
+  .dark .text-slate-300,
+  .dark .text-slate-400,
+  .dark .text-slate-500 {
+    color: #111827 !important;
+  }
+  .dark .border-gray-100,
+  .dark .border-gray-200,
+  .dark .border-slate-600,
+  .dark .border-slate-700 {
+    border-color: #d1d5db !important;
+  }
+  .dark .divide-slate-700 > * + * {
+    border-color: #d1d5db !important;
+  }
+  /* Force a light, compact print layout even when the screen is dark. */
+  html.dark * {
+    background-color: white !important;
+    color: #111827 !important;
+    border-color: #d1d5db !important;
+  }
+  html.dark .print-table {
+    zoom: 0.8;
+    width: 125% !important;
+  }
+}
+/* V3 voucher design: scoped to voucher dialogs, leaves all other pages unchanged. */
+.voucher-v3-shell { border: 1px solid #bcd1f2; }
+.voucher-v3-header { background: linear-gradient(90deg,#eef4ff 0%,#fafcff 100%); color:#0b2456; }
+.voucher-v3-header h2 { color:#102b62; font-size: 1.15rem; }
+.voucher-v3-body { background:linear-gradient(#ffffff,#f3f7ff); }
+.voucher-v3-footer { background:#f8fbff; }
+.dark .voucher-v3-shell { border-color:#475569; }
+.dark .voucher-v3-header { background:linear-gradient(90deg,#0f172a,#1e293b); }
+.dark .voucher-v3-header h2 { color:#e2e8f0; }
+.dark .voucher-v3-body,.dark .voucher-v3-footer { background:#0f172a; }
+.voucher-v3-input { outline:none; min-height:37px; }
+.voucher-v3-input:focus { border-color:#2563eb; box-shadow:0 0 0 2px #2563eb24; }
+.voucher-v3-type { background:#f8fafc; border-color:#d9e3f5; color:#475569; }
+.voucher-v3-type[data-type="receipt"] { background:#ddfbe7; color:#04702a; border-color:#b9f3cf; }
+.voucher-v3-type[data-type="issue"] { background:#ffe3e4; color:#a51324; border-color:#ffd0d5; }
+.voucher-v3-type[data-type="return"] { background:#dfeeff; color:#1854bb; border-color:#c4ddff; }
+.voucher-v3-type[data-type="transfer_wh"] { background:#ffedcf; color:#a94e00; border-color:#ffe0ad; }
+.voucher-v3-type[data-type="transfer_dept"] { background:#eee0ff; color:#6b28aa; border-color:#e2cafd; }
+.voucher-v3-type.selected { border-color:currentColor; box-shadow:0 2px 8px #5b7dbb33; }
+.dark .voucher-v3-type { background:#243247; }
+.dark .voucher-v3-type[data-type="receipt"] { color:#8bedb2; }
+.dark .voucher-v3-type[data-type="issue"] { color:#ffa0a5; }
+.dark .voucher-v3-type[data-type="return"] { color:#94c5ff; }
+.dark .voucher-v3-type[data-type="transfer_wh"] { color:#ffd094; }
+.dark .voucher-v3-type[data-type="transfer_dept"] { color:#ddbdff; }
+@media screen {
+  .dark .voucher-v3-form table[data-voucher-type="receipt"] thead { background: #123529; }
+  .dark .voucher-v3-form table[data-voucher-type="issue"] thead { background: #442333; }
+  .dark .voucher-v3-form table[data-voucher-type] thead th { color: #e2e8f0; }
+}
+
+.voucher-v3-form table[data-voucher-type="receipt"] thead { background:#dcfce7; }
+.voucher-v3-form table[data-voucher-type="issue"] thead { background:#ffe4e6; }
+@media (max-width:640px) { .voucher-v3-header h2 { font-size:0.95rem; } }
+
+/* Dark-mode adjustments for the V3 voucher interface only (screen rendering). */
+@media screen {
+  .dark .voucher-v3-shell { color: #e2e8f0; background-color: #1e293b; }
+  .dark .voucher-v3-header { color: #e2e8f0; border-color: #334155; }
+  .dark .voucher-v3-body { color: #e2e8f0; }
+  .dark .voucher-v3-footer { color: #e2e8f0; border-color: #334155; }
+  .dark .voucher-v3-section { background-color: #1e293b; border-color: #475569; }
+  .dark .voucher-v3-type { background-color: #243247; border-color: #475569; }
+  .dark .voucher-v3-type.selected { box-shadow: 0 0 0 1px currentColor, 0 2px 8px #0003; }
+  .dark .voucher-v3-form input,
+  .dark .voucher-v3-form select,
+  .dark .voucher-v3-form textarea,
+  .dark .voucher-v3-print input,
+  .dark .voucher-v3-print select,
+  .dark .voucher-v3-print textarea { color-scheme: dark; }
+  .dark .voucher-v3-form input:disabled,
+  .dark .voucher-v3-form select:disabled { opacity: .8; }
+}
+
+/* Dark audit log, voucher-opening details and comparison tables: screen only. */
+@media screen {
+  .dark .audit-dark-page { color: #f1f5f9; }
+  .dark .audit-dark-page .audit-table { background: #1e293b; border-color: #475569; }
+  .dark .audit-dark-page .audit-details { color: #e2e8f0; background: #0f172a; }
+  .dark .audit-dark-page .audit-details pre { background: #1e293b; color: #f1f5f9; border-color: #475569; }
+  .dark .voucher-audit-comparison { color: #f1f5f9; }
+  .dark .voucher-audit-comparison table { color: #e2e8f0; }
+  .dark .voucher-audit-comparison th { color: #e2e8f0; }
+  .dark .voucher-v3-detail-view { color: #f1f5f9; }
+  .dark .voucher-v3-detail-view thead { color: #f8fafc; }
+  .dark .voucher-v3-detail-view tbody { color: #e2e8f0; }
+  .dark .voucher-v3-detail-view .voucher-v3-print-options { color: #e2e8f0; }
+  .dark .voucher-v3-detail-view input,
+  .dark .voucher-v3-detail-view select,
+  .dark .voucher-v3-detail-view textarea { color-scheme: dark; }
+}
+
+
+@media screen {
+  .dark .dalalek-shell { background-color: #111827; }
+  .dark .dalalek-topbar, .dark .dalalek-sidebar { background-color: #1e293b; border-color: #475569; }
+  .dark .dalalek-shell .dalalek-page-label { color: #cbd5e1; }
+  .dalalek-shell ::placeholder { color: #64748b; opacity: 1; }
+  .dark .dalalek-shell ::placeholder { color: #a5b3c6; }
+}
+
+@media print {
+  body:has(.voucher-v3-overlay) #root { display: none !important; }
+  .voucher-v3-overlay, .voucher-v3-shell, .voucher-v3-body {
+    position: static !important;
+    display: block !important;
+    max-width: none !important;
+    max-height: none !important;
+    width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: #fff !important;
+  }
+  .voucher-v3-overlay > :first-child, .voucher-v3-header, .voucher-v3-footer,
+  .voucher-v3-print-options, .voucher-v3-no-print-header { display: none !important; }
+  .voucher-v3-print, .voucher-v3-print dt, .voucher-v3-print dd, .voucher-v3-print p {
+    font-size: 14px !important;
+    line-height: 1.4 !important;
+  }
+  .voucher-v3-print h3 { font-size: 16px !important; }
+  .voucher-v3-print table { min-width: 0 !important; font-size: 14px !important; table-layout: fixed; }
+  .voucher-v3-print th, .voucher-v3-print td {
+    font-size: 14px !important;
+    padding: 6px !important;
+    line-height: 1.4 !important;
+    overflow-wrap: anywhere;
+  }
+  .voucher-v3-print th:first-child { width: 2.5em; }
+  .voucher-v3-print thead { display: table-header-group !important; }
+  .voucher-v3-print tr { break-inside: avoid; }
+  .voucher-v3-print table[data-voucher-type="receipt"] thead th { background: #dcfce7 !important; }
+  .voucher-v3-print table[data-voucher-type="issue"] thead th { background: #ffe4e6 !important; }
+  .voucher-v3-print table[data-voucher-type="return"] thead th { background: #dbeafe !important; }
+  .voucher-v3-print table[data-voucher-type="transfer_wh"] thead th { background: #ffedd5 !important; }
+  .voucher-v3-print table[data-voucher-type="transfer_dept"] thead th { background: #f3e8ff !important; }
+}
