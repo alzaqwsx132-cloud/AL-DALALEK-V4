@@ -119,6 +119,7 @@ export async function setStockThreshold(userId: string, itemId: string, warehous
     p_min_quantity: minQuantity,
   });
   if (error) throw error;
+  notifyStockChanged();
 }
 
 export async function fetchDepartmentBalances(): Promise<DepartmentBalanceRow[]> {
