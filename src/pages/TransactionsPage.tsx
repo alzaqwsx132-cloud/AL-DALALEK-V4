@@ -73,6 +73,7 @@ export default function TransactionsPage() {
     } catch (error: unknown) {
       setLoadError(true);
       console.error('Could not load vouchers', error);
+      show('تعذّر جلب السندات. أعد المحاولة.', 'error');
     } finally { setLoading(false); }
   };
 
