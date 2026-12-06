@@ -98,6 +98,34 @@ export async function fetchVouchers(types?: TransactionType[]): Promise<Voucher[
   return fetchVoucherLines(headers);
 }
 
+// List summaries are intentionally not Voucher objects: detailed lines are
+// always loaded separately before opening, printing an individual voucher or editing.
+export type VoucherMaterialSummary = Pick<VoucherLine, 'item_id' | 'quantity' | 'items'>;
+export type VoucherListSummary = Omit<Voucher, 'lines'> & { materials: VoucherMaterialSummary[] };
+
+export async function fetchVoucherListSummaries(types: TransactionType[]): Promise<VoucherListSummary[]> {
+  if (!types.length) return [];
+  const rows: VoucherListSummary[] = [];
+  let size = 200;
+  for (;;) {
+    const { data, error } = await supabase.rpc('read_voucher_list_summary', {
+      p_types: types, p_offset: rows.length, p_limit: size,
+    });
+    if (error) {
+      if (error.code === 'PGRST202' || error.code === '42883') {
+        // Safe compatibility path for another deployment without the migration.
+        return (await fetchVouchers(types)).map(({ lines, ...header }) => ({ ...header, materials: lines }));
+      }
+      if (isReadTimeout(error) && size > 10) { size = Math.max(10, Math.floor(size / 2)); continue; }
+      throw error;
+    }
+    if (!Array.isArray(data)) throw new Error('تعذّر قراءة ملخص السندات');
+    const page = data as VoucherListSummary[];
+    rows.push(...page);
+    if (page.length < size) return rows;
+  }
+}
+
 export async function fetchVoucherById(id: string): Promise<Voucher> {
   const { data, error } = await supabase.from('vouchers').select(voucherSelect).eq('id', id).single();
   if (error) throw error;
