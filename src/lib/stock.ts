@@ -21,6 +21,19 @@ export type DepartmentBalanceRow = {
 };
 
 export async function fetchStockLevels(): Promise<StockLevel[]> {
+  const { data, error } = await supabase.rpc('read_stock_levels_compact');
+  if (!error) {
+    if (!Array.isArray(data)) throw new Error('تعذّر قراءة أرصدة المستودعات');
+    return (data as StockLevel[]).map(row => ({
+      ...row, balance: Number(row.balance),
+      min_quantity: row.min_quantity == null ? null : Number(row.min_quantity),
+    }));
+  }
+  if (error.code !== 'PGRST202' && error.code !== '42883') throw error;
+  return fetchStockLevelsLegacy();
+}
+
+async function fetchStockLevelsLegacy(): Promise<StockLevel[]> {
   const [balanceRes, thresholdRes, items, warehouses] = await Promise.all([
     supabase.from('app_warehouse_stock_balances').select('item_id, warehouse_id, balance'),
     supabase.from('stock_thresholds').select('item_id, warehouse_id, min_quantity'),
@@ -123,6 +136,16 @@ export async function setStockThreshold(userId: string, itemId: string, warehous
 }
 
 export async function fetchDepartmentBalances(): Promise<DepartmentBalanceRow[]> {
+  const { data, error } = await supabase.rpc('read_department_balances_compact');
+  if (!error) {
+    if (!Array.isArray(data)) throw new Error('تعذّر قراءة أرصدة الأقسام');
+    return (data as DepartmentBalanceRow[]).map(row => ({ ...row, balance: Number(row.balance) }));
+  }
+  if (error.code !== 'PGRST202' && error.code !== '42883') throw error;
+  return fetchDepartmentBalancesLegacy();
+}
+
+async function fetchDepartmentBalancesLegacy(): Promise<DepartmentBalanceRow[]> {
   const [{ data, error }, departments, items] = await Promise.all([
     supabase.from('app_department_stock_balances').select('item_id, department_id, balance'),
     fetchDepartments(),
