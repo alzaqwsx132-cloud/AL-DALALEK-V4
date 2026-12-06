@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Plus, Search, Printer, Eye, Pencil } from 'lucide-react';
 import { fetchItems, fetchWarehouses, fetchDepartments, describeDatabaseError } from '@/lib/database';
 import { fetchVoucherById, fetchVouchers } from '@/lib/vouchers';
@@ -36,7 +36,7 @@ function summarizeLines(lines: Voucher['lines']) {
   const [first, second] = materials.values();
   const names = [first, second].filter(Boolean).join('، ') || '—';
   const quantities = [...byUnit].map(([unit, quantity]) => `${formatQuantity.format(quantity)} ${unit}`.trim());
-  return { names, count: materials.size, quantities, mayBeTruncated: lines.length >= 1000 };
+  return { names, count: materials.size, quantities };
 }
 
 export default function TransactionsPage() {
@@ -61,23 +61,38 @@ export default function TransactionsPage() {
   const viewTypes = transactionTypes.filter(type => hasTransactionTypePermission(type, 'view')).join(',');
   const canAdd = transactionTypes.some(type => hasTransactionTypePermission(type, 'add'));
 
+  const loadRequest = useRef(0);
   const load = async () => {
+    const request = ++loadRequest.current;
+    setLoading(true);
+    setLoadError(false);
     try {
-      setLoading(true);
-      setLoadError(false);
-      const [v, it, wh, dep] = await Promise.all([
-        fetchVouchers(viewTypes ? viewTypes.split(',') as Voucher['voucher_type'][] : []),
-        canAdd ? fetchItems() : [], canAdd ? fetchWarehouses() : [], canAdd ? fetchDepartments() : [],
-      ]);
-      setVouchers(v); setItems(it); setWarehouses(wh); setDepartments(dep);
+      const v = await fetchVouchers(viewTypes ? viewTypes.split(',') as Voucher['voucher_type'][] : []);
+      if (request === loadRequest.current) setVouchers(v);
     } catch (error: unknown) {
+      if (request !== loadRequest.current) return;
       setLoadError(true);
       console.error('Could not load vouchers', error);
       show('تعذّر جلب السندات. أعد المحاولة.', 'error');
-    } finally { setLoading(false); }
+    } finally { if (request === loadRequest.current) setLoading(false); }
   };
 
-  useEffect(() => { void load(); }, [viewTypes, canAdd]);
+  useEffect(() => {
+    void load();
+    return () => { loadRequest.current += 1; };
+  }, [viewTypes]);
+
+  const [addingLoading, setAddingLoading] = useState(false);
+  const beginAdd = async () => {
+    if (!canAdd || addingLoading) return;
+    setAddingLoading(true);
+    try {
+      const [it, wh, dep] = await Promise.all([fetchItems(), fetchWarehouses(), fetchDepartments()]);
+      setItems(it); setWarehouses(wh); setDepartments(dep);
+      setFormOpen(true);
+    } catch (error) { show(describeDatabaseError(error), 'error'); }
+    finally { setAddingLoading(false); }
+  };
 
   const canEdit = (voucher: Voucher) => !voucher.inventory_count_id && voucher.status !== 'cancelled' &&
     hasTransactionTypePermission(voucher.voucher_type, 'edit') && hasPermission('transactions', 'edit') &&
@@ -153,7 +168,7 @@ export default function TransactionsPage() {
       <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">السندات</h1>
       <div className="flex items-center gap-2">
         {printable.length > 0 && !loading && !loadError && <button type="button" onClick={() => window.print()} className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm text-slate-700 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100"><Printer className="h-4 w-4" />طباعة القائمة</button>}
-        {canAdd && <button type="button" onClick={() => setFormOpen(true)} className="flex items-center gap-2 rounded-lg bg-slate-700 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 dark:bg-blue-700 dark:hover:bg-blue-800"><Plus className="h-4 w-4" />إضافة سند</button>}
+        {canAdd && <button type="button" onClick={() => void beginAdd()} disabled={addingLoading} className="disabled:opacity-60 flex items-center gap-2 rounded-lg bg-slate-700 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 dark:bg-blue-700 dark:hover:bg-blue-800"><Plus className="h-4 w-4" />{addingLoading ? 'جاري فتح النموذج…' : 'إضافة سند'}</button>}
       </div>
     </div>
 
@@ -225,10 +240,10 @@ export default function TransactionsPage() {
                 <td className="px-3 py-2.5"><div className="flex flex-wrap gap-1.5">{v.inventory_count_id ? 'تسوية جرد' : <VoucherTypeBadge type={v.voucher_type} />}<VoucherStatusBadge status={v.status} /></div></td>
                 <td className="max-w-56 px-3 py-2.5">
                   <span className="block truncate" title={summary.names}>{summary.names}</span>
-                  {summary.count > 0 && <span className="block text-xs text-slate-500 dark:text-slate-300">{summary.mayBeTruncated ? 'عدد الأصناف المعروضة' : 'عدد الأصناف'} {summary.count}</span>}
+                  {summary.count > 0 && <span className="block text-xs text-slate-500 dark:text-slate-300">عدد الأصناف {summary.count}</span>}
                 </td>
                 <td className="max-w-52 px-3 py-2.5" title={summary.quantities.join('، ')}>
-                  <span className="block truncate">{summary.mayBeTruncated ? 'راجع تفاصيل السند' : summary.quantities.join('، ') || '—'}</span>
+                  <span className="block truncate">{summary.quantities.join('، ') || '—'}</span>
                 </td>
                 <td className="px-3 py-2.5">{from ?? '—'}</td>
                 <td className="px-3 py-2.5">{to ?? '—'}</td>
