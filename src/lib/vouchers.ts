@@ -29,12 +29,17 @@ function isReadTimeout(error: { code?: string; message?: string }) {
 
 async function fetchVoucherLines(headers: VoucherHeader[]): Promise<Voucher[]> {
   if (!headers.length) return [];
-  const raw: RawVoucherLine[] = [];
-  // Keep the URL and each result small, especially with per-row access checks.
-  for (let start = 0; start < headers.length; start += 30) {
-    const ids = headers.slice(start, start + 30).map(v => v.id);
+  // Larger pages reduce network round trips; limit parallelism so the database
+  // is not flooded. Each page retains deterministic ordering and retries
+  // with a smaller size if a statement times out.
+  const batches: string[][] = [];
+  for (let start = 0; start < headers.length; start += 40) {
+    batches.push(headers.slice(start, start + 40).map(v => v.id));
+  }
+  async function readBatch(ids: string[]): Promise<RawVoucherLine[]> {
+    const rows: RawVoucherLine[] = [];
     let offset = 0;
-    let size = 50;
+    let size = 250;
     for (;;) {
       const { data, error } = await supabase.from('transactions').select(voucherLineSelect)
         .in('voucher_id', ids).order('voucher_id').order('line_no').order('id')
@@ -44,10 +49,15 @@ async function fetchVoucherLines(headers: VoucherHeader[]): Promise<Voucher[]> {
         throw error;
       }
       const page = (data ?? []) as unknown as RawVoucherLine[];
-      raw.push(...page);
+      rows.push(...page);
       offset += page.length;
-      if (page.length < size) break;
+      if (page.length < size) return rows;
     }
+  }
+  const raw: RawVoucherLine[] = [];
+  for (let start = 0; start < batches.length; start += 3) {
+    const result = await Promise.all(batches.slice(start, start + 3).map(readBatch));
+    for (const rows of result) raw.push(...rows);
   }
 
   const itemIds = [...new Set(raw.map(line => line.item_id))];
@@ -71,7 +81,7 @@ async function fetchVoucherLines(headers: VoucherHeader[]): Promise<Voucher[]> {
 export async function fetchVouchers(types?: TransactionType[]): Promise<Voucher[]> {
   if (types?.length === 0) return [];
   const headers: VoucherHeader[] = [];
-  let size = 30;
+  let size = 200;
   for (;;) {
     const query = supabase.from('vouchers').select(voucherSelect)
       .order('created_at', { ascending: false }).order('id')
