@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Search, Scale, Building2, Warehouse as WarehouseIcon, TrendingUp, TrendingDown, Printer, Calendar, FileBarChart } from 'lucide-react';
-import { fetchTransactions } from '@/lib/database';
-import { fetchBalances, fetchDepartmentBalances } from '@/lib/stock';
+import { fetchMonthlyTransactions } from '@/lib/database';
+import { fetchBalances, fetchDepartmentBalances, STOCK_CHANGED_EVENT } from '@/lib/stock';
 import { useAuth } from '@/lib/auth';
 import { transactionTypes } from '@/lib/voucherTypes';
 import { useToast } from '@/components/Toast';
@@ -57,7 +57,7 @@ const typeLabels: Record<string, string> = {
 
 export default function BalancesPage() {
   const { show } = useToast();
-  const { hasPermission, hasTransactionTypePermission } = useAuth();
+  const { user, hasPermission, hasTransactionTypePermission } = useAuth();
   const canSeeDepartments = hasPermission('departments','view');
   const canSeeMonthly = hasPermission('reports','view');
   const viewTypes = transactionTypes.filter(type => hasTransactionTypePermission(type, 'view')).join(',');
@@ -66,7 +66,13 @@ export default function BalancesPage() {
   const [balances, setBalances] = useState<BalanceRow[]>([]);
   const [deptBalances, setDeptBalances] = useState<DeptBalanceRow[]>([]);
   const [transactions, setTransactions] = useState<TxnRow[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [warehouseLoading, setWarehouseLoading] = useState(true);
+  const [deptLoading, setDeptLoading] = useState(true);
+  const [warehouseError, setWarehouseError] = useState(false);
+  const [deptError, setDeptError] = useState(false);
+  const [monthlyState, setMonthlyState] = useState<{ key: string; status: 'loading' | 'ready' | 'error' }>({ key: '', status: 'loading' });
+  const [revision, setRevision] = useState(0);
+  const reportKey = user?.id + '|' + viewTypes + '|' + revision;
   const [search, setSearch] = useState('');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
@@ -76,38 +82,71 @@ export default function BalancesPage() {
   });
 
   useEffect(() => {
-    (async () => {
-      try {
-        setLoading(true);
-        const [b, db, txns] = await Promise.all([
-          fetchBalances(),
-          canSeeDepartments ? fetchDepartmentBalances() : [],
-          canSeeMonthly && viewTypes ? fetchTransactions(viewTypes.split(',') as TransactionType[]) : [],
-        ]);
-        setBalances(b);
-        setDeptBalances(db);
-        setTransactions(txns.filter((t) => t.status === 'approved').map((t) => ({
-          id: t.id,
-          transaction_number: t.transaction_number,
-          transaction_type: t.transaction_type,
-          quantity: Number(t.quantity),
-          date: t.date,
-          item_id: t.item_id,
-          item_name: t.items?.name ?? '—',
-          item_code: t.items?.code ?? '',
-          item_unit: t.items?.unit ?? '',
-          warehouse_name: t.warehouses?.name ?? '—',
-          department_name: t.departments?.name ?? null,
-        })));
-      } catch {
-        show('فشل تحميل الأرصدة', 'error');
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, [canSeeDepartments, canSeeMonthly, viewTypes]);
+    const refresh = () => setRevision(value => value + 1);
+    window.addEventListener(STOCK_CHANGED_EVENT, refresh);
+    return () => window.removeEventListener(STOCK_CHANGED_EVENT, refresh);
+  }, []);
 
-  const monthlyTxns = transactions.filter((t) => t.date.startsWith(selectedMonth));
+  // Warehouse balances must not wait for the department or monthly report.
+  useEffect(() => {
+    let active = true;
+    setWarehouseLoading(true);
+    setWarehouseError(false);
+    void fetchBalances().then(rows => {
+      if (active) setBalances(rows);
+    }).catch(() => {
+      if (active) { setWarehouseError(true); setBalances([]); show('فشل تحميل أرصدة المستودعات', 'error'); }
+    }).finally(() => { if (active) setWarehouseLoading(false); });
+    return () => { active = false; };
+  }, [user?.id, revision, show]);
+
+  useEffect(() => {
+    let active = true;
+    if (!canSeeDepartments) { setDeptBalances([]); setDeptLoading(false); setDeptError(false); return; }
+    setDeptLoading(true);
+    setDeptError(false);
+    void fetchDepartmentBalances().then(rows => {
+      if (active) setDeptBalances(rows);
+    }).catch(() => {
+      if (active) { setDeptError(true); setDeptBalances([]); show('فشل تحميل أرصدة الأقسام', 'error'); }
+    }).finally(() => { if (active) setDeptLoading(false); });
+    return () => { active = false; };
+  }, [user?.id, canSeeDepartments, revision, show]);
+
+  const monthlyKey = reportKey + '|' + selectedMonth;
+  useEffect(() => {
+    if (tab !== 'monthly' || !canSeeMonthly) return;
+    let active = true;
+    setMonthlyState({ key: monthlyKey, status: 'loading' });
+    setTransactions([]);
+    void fetchMonthlyTransactions(viewTypes ? viewTypes.split(',') as TransactionType[] : [], selectedMonth).then(txns => {
+      if (!active) return;
+      setTransactions(txns.map(t => ({
+        id: t.id,
+        transaction_number: t.transaction_number,
+        transaction_type: t.transaction_type,
+        quantity: Number(t.quantity),
+        date: t.date,
+        item_id: t.item_id,
+        item_name: t.items?.name ?? '—',
+        item_code: t.items?.code ?? '',
+        item_unit: t.items?.unit ?? '',
+        warehouse_name: t.warehouses?.name ?? '—',
+        department_name: t.departments?.name ?? null,
+      })));
+      setMonthlyState({ key: monthlyKey, status: 'ready' });
+    }).catch(() => {
+      if (active) { setMonthlyState({ key: monthlyKey, status: 'error' }); show('فشل تحميل التقرير الشهري', 'error'); }
+    });
+    return () => { active = false; };
+  }, [tab, canSeeMonthly, monthlyKey, viewTypes, selectedMonth, show]);
+
+  const monthlyReady = monthlyState.key === monthlyKey && monthlyState.status === 'ready';
+  const monthlyTxns = monthlyReady ? transactions : [];
+  const loading = tab === 'monthly' ? monthlyState.key !== monthlyKey || monthlyState.status === 'loading'
+    : tab === 'warehouses' ? warehouseLoading : deptLoading;
+  const loadError = tab === 'monthly' ? monthlyState.key === monthlyKey && monthlyState.status === 'error'
+    : tab === 'warehouses' ? warehouseError : deptError;
 
   const filteredWarehouse = balances.filter(
     (b) =>
@@ -148,7 +187,7 @@ export default function BalancesPage() {
           <h1 className="text-2xl font-bold text-gray-800 dark:text-slate-100">الأرصدة والتقارير</h1>
           <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">أرصدة المستودعات والأقسام والتقارير الشهرية</p>
         </div>
-        {hasPermission(tab === 'monthly' ? 'reports' : 'balances','print') && <button onClick={() => window.print()} className="flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-slate-700 border border-gray-200 dark:border-slate-600 text-gray-700 dark:text-slate-200 rounded-lg hover:bg-gray-50 dark:hover:bg-slate-600 transition-colors font-medium text-sm shadow-sm">
+        {!loading && !loadError && hasPermission(tab === 'monthly' ? 'reports' : 'balances','print') && <button onClick={() => window.print()} className="flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-slate-700 border border-gray-200 dark:border-slate-600 text-gray-700 dark:text-slate-200 rounded-lg hover:bg-gray-50 dark:hover:bg-slate-600 transition-colors font-medium text-sm shadow-sm">
           <Printer className="w-4 h-4" />
           طباعة
         </button>}
@@ -169,7 +208,7 @@ export default function BalancesPage() {
             <Scale className="w-5 h-5 text-blue-600 dark:text-blue-400" />
           </div>
           <div>
-            <p className="text-xl font-bold text-gray-800 dark:text-slate-100">{totalItems}</p>
+            <p className="text-xl font-bold text-gray-800 dark:text-slate-100">{warehouseLoading || warehouseError ? '—' : totalItems}</p>
             <p className="text-xs text-gray-500 dark:text-slate-400">أصناف لها أرصدة</p>
           </div>
         </div>
@@ -178,7 +217,7 @@ export default function BalancesPage() {
             <WarehouseIcon className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
           </div>
           <div>
-            <p className="text-xl font-bold text-gray-800 dark:text-slate-100">{totalWarehouses}</p>
+            <p className="text-xl font-bold text-gray-800 dark:text-slate-100">{warehouseLoading || warehouseError ? '—' : totalWarehouses}</p>
             <p className="text-xs text-gray-500 dark:text-slate-400">مستودعات نشطة</p>
           </div>
         </div>
@@ -187,7 +226,7 @@ export default function BalancesPage() {
             <Building2 className="w-5 h-5 text-amber-600 dark:text-amber-400" />
           </div>
           <div>
-            <p className="text-xl font-bold text-gray-800 dark:text-slate-100">{totalDepts}</p>
+            <p className="text-xl font-bold text-gray-800 dark:text-slate-100">{deptLoading || deptError ? '—' : totalDepts}</p>
             <p className="text-xs text-gray-500 dark:text-slate-400">أقسام لها أرصدة</p>
           </div>
         </div>
@@ -196,7 +235,7 @@ export default function BalancesPage() {
             <TrendingUp className="w-5 h-5 text-slate-600 dark:text-slate-300" />
           </div>
           <div>
-            <p className="text-xl font-bold text-gray-800 dark:text-slate-100">{balances.filter(b => b.balance > 0).length}</p>
+            <p className="text-xl font-bold text-gray-800 dark:text-slate-100">{warehouseLoading || warehouseError ? '—' : balances.filter(b => b.balance > 0).length}</p>
             <p className="text-xs text-gray-500 dark:text-slate-400">أرصدة موجبة</p>
           </div>
         </div>
@@ -240,29 +279,33 @@ export default function BalancesPage() {
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-emerald-50 dark:bg-emerald-900/20 rounded-lg p-4 text-center">
               <TrendingUp className="w-5 h-5 text-emerald-600 dark:text-emerald-400 mx-auto mb-2" />
-              <p className="text-2xl font-bold text-emerald-700 dark:text-emerald-300">{monthlyByType.receipt.toLocaleString('ar')}</p>
+              <p className="text-2xl font-bold text-emerald-700 dark:text-emerald-300">{monthlyReady ? monthlyByType.receipt.toLocaleString('ar') : '—'}</p>
               <p className="text-xs text-emerald-600 dark:text-emerald-400 mt-1">إجمالي الاستلام</p>
             </div>
             <div className="bg-red-50 dark:bg-red-900/20 rounded-lg p-4 text-center">
               <TrendingDown className="w-5 h-5 text-red-600 dark:text-red-400 mx-auto mb-2" />
-              <p className="text-2xl font-bold text-red-700 dark:text-red-300">{monthlyByType.issue.toLocaleString('ar')}</p>
+              <p className="text-2xl font-bold text-red-700 dark:text-red-300">{monthlyReady ? monthlyByType.issue.toLocaleString('ar') : '—'}</p>
               <p className="text-xs text-red-600 dark:text-red-400 mt-1">إجمالي الصرف</p>
             </div>
             <div className="bg-blue-50 dark:bg-blue-900/20 rounded-lg p-4 text-center">
               <TrendingDown className="w-5 h-5 text-blue-600 dark:text-blue-400 mx-auto mb-2 rotate-180" />
-              <p className="text-2xl font-bold text-blue-700 dark:text-blue-300">{monthlyByType.return.toLocaleString('ar')}</p>
+              <p className="text-2xl font-bold text-blue-700 dark:text-blue-300">{monthlyReady ? monthlyByType.return.toLocaleString('ar') : '—'}</p>
               <p className="text-xs text-blue-600 dark:text-blue-400 mt-1">إجمالي الاسترجاع</p>
             </div>
             <div className="bg-slate-50 dark:bg-slate-700 rounded-lg p-4 text-center">
               <FileBarChart className="w-5 h-5 text-slate-600 dark:text-slate-300 mx-auto mb-2" />
-              <p className="text-2xl font-bold text-slate-700 dark:text-slate-200">{monthlyByType.transfer.toLocaleString('ar')}</p>
+              <p className="text-2xl font-bold text-slate-700 dark:text-slate-200">{monthlyReady ? monthlyByType.transfer.toLocaleString('ar') : '—'}</p>
               <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">إجمالي التحويل</p>
             </div>
           </div>
 
           {/* Monthly transactions table */}
           <div className="print-table bg-white dark:bg-slate-800 print:bg-white rounded-xl border border-gray-100 dark:border-slate-700 overflow-hidden overflow-x-auto">
-            {loading ? (
+            {loadError ? (
+              <div role="alert" className="p-8 text-center text-sm text-red-600 dark:text-red-300">
+                تعذّر تحميل البيانات. <button type="button" className="underline" onClick={() => setRevision(v => v + 1)}>إعادة المحاولة</button>
+              </div>
+            ) : loading ? (
               <div className="px-6 py-12 text-center text-gray-400 dark:text-slate-500">
                 <p className="text-sm">جاري التحميل...</p>
               </div>
@@ -325,7 +368,11 @@ export default function BalancesPage() {
 
           {/* Table */}
           <div className="print-table bg-white dark:bg-slate-800 print:bg-white rounded-xl border border-gray-100 dark:border-slate-700 overflow-hidden">
-            {loading ? (
+            {loadError ? (
+              <div role="alert" className="p-8 text-center text-sm text-red-600 dark:text-red-300">
+                تعذّر تحميل البيانات. <button type="button" className="underline" onClick={() => setRevision(v => v + 1)}>إعادة المحاولة</button>
+              </div>
+            ) : loading ? (
               <div className="px-6 py-12 text-center text-gray-400 dark:text-slate-500">
                 <Scale className="w-12 h-12 mx-auto mb-3 text-gray-200 dark:text-slate-600 animate-pulse" />
                 <p className="text-sm">جاري التحميل...</p>
