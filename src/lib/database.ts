@@ -169,6 +169,34 @@ export async function fetchTransactions(types: TransactionType[]): Promise<Trans
   return (data ?? []) as unknown as Transaction[];
 }
 
+// Monthly reports only request approved movements for the selected month.
+export async function fetchMonthlyTransactions(types: TransactionType[], month: string) {
+  if (!types.length) return [];
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new Error('اختر شهرًا صحيحًا');
+  const [year, m] = month.split('-').map(Number);
+  const nextMonth = m === 12 ? `${year + 1}-01` : `${year}-${String(m + 1).padStart(2, '0')}`;
+  type MonthlyTransaction = Pick<Transaction, 'id' | 'transaction_number' | 'transaction_type' | 'quantity' | 'date' | 'item_id' | 'items' | 'warehouses' | 'departments'>;
+  const rows: MonthlyTransaction[] = [];
+  let size = 250;
+  for (;;) {
+    const { data, error } = await supabase.from('transactions')
+      .select('id,transaction_number,transaction_type,quantity,date,item_id,items:transactions_item_id_fkey(name,code,unit),warehouses:transactions_warehouse_id_fkey(name,code),departments:transactions_department_id_fkey(name,code)')
+      .in('transaction_type', types).eq('status', 'approved')
+      .gte('date', month + '-01').lt('date', nextMonth + '-01')
+      .order('created_at', { ascending: false }).order('id')
+      .range(rows.length, rows.length + size - 1);
+    if (error) {
+      if ((error.code === '57014' || /statement timeout|timed out/i.test(error.message ?? '')) && size > 10) {
+        size = Math.max(10, Math.floor(size / 2)); continue;
+      }
+      throw error;
+    }
+    const page = (data ?? []) as unknown as MonthlyTransaction[];
+    rows.push(...page);
+    if (page.length < size) return rows;
+  }
+}
+
 // ---- Item Image Upload ----
 
 export async function uploadItemImage(file: File): Promise<string> {
