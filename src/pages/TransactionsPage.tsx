@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Plus, Search, Printer, Eye, Pencil } from 'lucide-react';
 import { fetchItems, fetchWarehouses, fetchDepartments, describeDatabaseError } from '@/lib/database';
-import { fetchVoucherById, fetchVouchers } from '@/lib/vouchers';
+import { fetchVoucherById, fetchVoucherListSummaries, type VoucherListSummary, type VoucherMaterialSummary } from '@/lib/vouchers';
 import { transactionTypes, voucherTypeConfig } from '@/lib/voucherTypes';
 import type { Voucher, VoucherStatus, Item, Warehouse, Department } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
@@ -25,7 +25,7 @@ const pageSize = 25;
 const inputClass = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100';
 const headClass = 'whitespace-nowrap px-3 py-3 text-right text-xs font-semibold text-slate-600 dark:text-slate-200';
 
-function summarizeLines(lines: Voucher['lines']) {
+function summarizeLines(lines: VoucherMaterialSummary[]) {
   const materials = new Map<string, string>();
   const byUnit = new Map<string, number>();
   for (const line of lines) {
@@ -42,7 +42,7 @@ function summarizeLines(lines: Voucher['lines']) {
 export default function TransactionsPage() {
   const { hasPermission, hasTransactionTypePermission } = useAuth();
   const { show } = useToast();
-  const [vouchers, setVouchers] = useState<Voucher[]>([]);
+  const [vouchers, setVouchers] = useState<VoucherListSummary[]>([]);
   const [items, setItems] = useState<Item[]>([]);
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
@@ -67,7 +67,7 @@ export default function TransactionsPage() {
     setLoading(true);
     setLoadError(false);
     try {
-      const v = await fetchVouchers(viewTypes ? viewTypes.split(',') as Voucher['voucher_type'][] : []);
+      const v = await fetchVoucherListSummaries(viewTypes ? viewTypes.split(',') as Voucher['voucher_type'][] : []);
       if (request === loadRequest.current) setVouchers(v);
     } catch (error: unknown) {
       if (request !== loadRequest.current) return;
@@ -94,12 +94,12 @@ export default function TransactionsPage() {
     finally { setAddingLoading(false); }
   };
 
-  const canEdit = (voucher: Voucher) => !voucher.inventory_count_id && voucher.status !== 'cancelled' &&
+  const canEdit = (voucher: Omit<Voucher, 'lines'>) => !voucher.inventory_count_id && voucher.status !== 'cancelled' &&
     hasTransactionTypePermission(voucher.voucher_type, 'edit') && hasPermission('transactions', 'edit') &&
     (voucher.status === 'draft' || hasPermission('transactions', 'edit_approved'));
 
   const [editingLoadingId, setEditingLoadingId] = useState<string | null>(null);
-  const beginEdit = async (voucher: Voucher) => {
+  const beginEdit = async (voucher: Omit<Voucher, 'lines'>) => {
     if (editingLoadingId || !canEdit(voucher)) return;
     setEditingLoadingId(voucher.id);
     try {
@@ -136,11 +136,11 @@ export default function TransactionsPage() {
     if (invalidRange || (fromDate && v.voucher_date < fromDate) || (toDate && v.voucher_date > toDate)) return false;
     if (!query) return true;
     const route = voucherLocations(v.voucher_type, v);
-    const fields = [v.voucher_number, v.notes, route.from, route.to, ...v.lines.flatMap(line => [line.items?.name, line.items?.code])];
+    const fields = [v.voucher_number, v.notes, route.from, route.to, ...v.materials.flatMap(line => [line.items?.name, line.items?.code])];
     return fields.some(field => field?.toLowerCase().includes(query));
   });
 
-  const canPrint = (voucher: Voucher) => voucher.inventory_count_id
+  const canPrint = (voucher: Omit<Voucher, 'lines'>) => voucher.inventory_count_id
     ? hasPermission('balances', 'print')
     : hasTransactionTypePermission(voucher.voucher_type, 'print');
   const printable = filtered.filter(canPrint);
@@ -231,7 +231,7 @@ export default function TransactionsPage() {
               </td></tr>
             ) : filtered.map((v, index) => {
               const { from, to } = voucherLocations(v.voucher_type, v);
-              const summary = summarizeLines(v.lines);
+              const summary = summarizeLines(v.materials);
               const shownOnPage = index >= pageStart && index < pageStart + pageSize;
               return <tr key={v.id} className={`text-sm hover:bg-slate-50 dark:hover:bg-slate-700/40 ${shownOnPage ? '' : 'hidden'} ${canPrint(v) ? 'print:table-row' : 'print:hidden'}`}>
                 <td className="px-3 py-2.5 whitespace-nowrap"><bdi dir="ltr" className="block font-mono font-semibold">{v.voucher_number}</bdi>
