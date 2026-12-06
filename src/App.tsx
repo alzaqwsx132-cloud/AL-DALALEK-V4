@@ -1,6 +1,6 @@
 import GlobalSearch from '@/components/GlobalSearch';
 import { useEffect, useRef, useState } from 'react';
-import { LayoutDashboard, Package, Warehouse, Building2, FileText, Scale, Menu, X, Boxes, AlertTriangle, Moon, Sun, LogOut, Users, ScrollText, Shield, ClipboardCheck, ArrowLeftRight, ListOrdered } from 'lucide-react';
+import { LayoutDashboard, Package, Warehouse, Building2, FileText, Scale, Menu, X, Boxes, AlertTriangle, Moon, Sun, LogOut, Users, ScrollText, Shield, ClipboardCheck, ArrowLeftRight, ListOrdered, PanelRightClose, PanelRightOpen } from 'lucide-react';
 import { ToastProvider } from '@/components/Toast';
 import { ThemeProvider, useTheme } from '@/lib/theme';
 import { AuthProvider, useAuth } from '@/lib/auth';
@@ -51,6 +51,14 @@ function AppContent() {
   const { user, loading, logout, hasPermission, hasTransactionTypePermission } = useAuth();
   const [requestedPage, setPage] = useState<Page | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try { return localStorage.getItem('dalalek-sidebar-collapsed') === 'true'; }
+    catch { return false; }
+  });
+  useEffect(() => {
+    try { localStorage.setItem('dalalek-sidebar-collapsed', String(sidebarCollapsed)); }
+    catch { /* Layout still works if storage is unavailable. */ }
+  }, [sidebarCollapsed]);
   const [alertCount, setAlertCount] = useState(0);
   const [statementDeptId, setStatementDeptId] = useState('');
   const [statementDeptName, setStatementDeptName] = useState('');
@@ -149,16 +157,18 @@ function AppContent() {
     <div className="dalalek-shell min-h-screen bg-gray-50 dark:bg-slate-900 flex text-slate-900 dark:text-slate-100" dir="rtl">
       {/* Sidebar */}
       <aside
-        className={`dalalek-sidebar fixed inset-y-0 right-0 z-30 h-dvh w-64 shrink-0 lg:sticky lg:inset-y-auto lg:top-0 lg:self-start bg-white dark:bg-slate-800 border-l border-gray-100 dark:border-slate-700 flex flex-col transition-transform duration-300 print:hidden ${
+        id="dalalek-sidebar"
+        aria-label="القائمة الجانبية"
+        className={`dalalek-sidebar fixed inset-y-0 right-0 z-30 h-dvh w-64 shrink-0 lg:sticky lg:inset-y-auto lg:top-0 lg:self-start bg-white dark:bg-slate-800 border-l border-gray-100 dark:border-slate-700 flex flex-col transition-[width,transform] duration-300 motion-reduce:transition-none print:hidden ${sidebarCollapsed ? 'lg:w-20' : 'lg:w-64'} ${
           sidebarOpen ? 'translate-x-0' : 'translate-x-full lg:translate-x-0'
         }`}
       >
         {/* Logo */}
-        <div className="px-6 py-5 border-b border-gray-100 dark:border-slate-700 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-slate-800 dark:bg-slate-700 flex items-center justify-center">
+        <div className={`px-6 py-5 border-b border-gray-100 dark:border-slate-700 flex items-center gap-3 ${sidebarCollapsed ? 'lg:px-0 lg:justify-center' : ''}`}>
+          <div className="w-10 h-10 shrink-0 rounded-xl bg-slate-800 dark:bg-slate-700 flex items-center justify-center">
             <Boxes className="w-6 h-6 text-white" />
           </div>
-          <div>
+          <div className={sidebarCollapsed ? 'lg:hidden' : ''}>
             <h1 className="font-bold text-gray-800 dark:text-slate-100 text-sm">نظام المستودع</h1>
             <p className="text-xs text-gray-400 dark:text-slate-500">إدارة المخزون</p>
           </div>
@@ -173,17 +183,20 @@ function AppContent() {
               <button
                 key={item.key}
                 onClick={() => navigate(item.key)}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all ${
+                title={item.label}
+                aria-label={item.label}
+                aria-current={active ? 'page' : undefined}
+                className={`relative w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all ${sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''} ${
                   active
                     ? 'bg-slate-800 dark:bg-slate-700 text-white shadow-sm'
                     : 'text-gray-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700'
                 }`}
               >
                 <Icon className="w-5 h-5 shrink-0" />
-                {item.label}
+                <span className={sidebarCollapsed ? 'lg:hidden' : ''}>{item.label}</span>
                 {item.key === 'dashboard' && canSeeDashboardAlerts && alertCount > 0 && (
-                  <span className="mr-auto flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
-                    <AlertTriangle className="w-3 h-3" />
+                  <span className={`mr-auto flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 ${sidebarCollapsed ? 'lg:absolute lg:top-0 lg:left-0 lg:mr-0 lg:px-1 lg:text-[10px]' : ''}`}>
+                    <AlertTriangle className={`w-3 h-3 ${sidebarCollapsed ? 'lg:hidden' : ''}`} />
                     {alertCount}
                   </span>
                 )}
@@ -193,8 +206,8 @@ function AppContent() {
 
           {visibleAdminNav.length > 0 && (
             <>
-              <div className="pt-4 pb-2 px-3">
-                <span className="text-xs font-semibold text-gray-400 dark:text-slate-500 uppercase">الإدارة</span>
+              <div className={`pt-4 pb-2 px-3 ${sidebarCollapsed ? 'lg:border-t lg:border-gray-100 lg:dark:border-slate-700 lg:mt-3 lg:pt-2 lg:pb-0' : ''}`}>
+                <span className={`text-xs font-semibold text-gray-400 dark:text-slate-500 uppercase ${sidebarCollapsed ? 'lg:hidden' : ''}`}>الإدارة</span>
               </div>
               {visibleAdminNav.map((item) => {
                 const Icon = item.icon;
@@ -203,14 +216,17 @@ function AppContent() {
                   <button
                     key={item.key}
                     onClick={() => navigate(item.key)}
-                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all ${
+                    title={item.label}
+                    aria-label={item.label}
+                    aria-current={active ? 'page' : undefined}
+                    className={`relative w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all ${sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''} ${
                       active
                         ? 'bg-slate-800 dark:bg-slate-700 text-white shadow-sm'
                         : 'text-gray-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700'
                     }`}
                   >
                     <Icon className="w-5 h-5 shrink-0" />
-                    {item.label}
+                    <span className={sidebarCollapsed ? 'lg:hidden' : ''}>{item.label}</span>
                   </button>
                 );
               })}
@@ -219,22 +235,24 @@ function AppContent() {
         </nav>
 
         {/* User info + logout */}
-        <div className="px-4 py-3 border-t border-gray-100 dark:border-slate-700 space-y-2">
-          <div className="flex items-center gap-2 px-2">
+        <div className={`px-4 py-3 border-t border-gray-100 dark:border-slate-700 space-y-2 ${sidebarCollapsed ? 'lg:px-3' : ''}`}>
+          <div title={user.full_name} className={`flex items-center gap-2 px-2 ${sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''}`}>
             <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-700 flex items-center justify-center">
               {user.role === 'admin' ? <Shield className="w-4 h-4 text-slate-600 dark:text-slate-300" /> : <Users className="w-4 h-4 text-slate-600 dark:text-slate-300" />}
             </div>
-            <div className="min-w-0 flex-1">
+            <div className={`min-w-0 flex-1 ${sidebarCollapsed ? 'lg:hidden' : ''}`}>
               <p className="text-sm font-medium text-gray-700 dark:text-slate-200 truncate">{user.full_name}</p>
               <p className="text-xs text-gray-400 dark:text-slate-500">{user.role === 'admin' ? 'مدير النظام' : 'مستخدم'}</p>
             </div>
           </div>
           <button
             onClick={() => { setPage(null); setStatementDeptId(''); setSidebarOpen(false); setAlertCount(0); currentUserId.current = undefined; setOpenedVoucher(null); setEditingVoucher(null); logout(); }}
-            className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
+            title="تسجيل الخروج"
+            aria-label="تسجيل الخروج"
+            className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors ${sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''}`}
           >
             <LogOut className="w-4 h-4" />
-            تسجيل الخروج
+            <span className={sidebarCollapsed ? 'lg:hidden' : ''}>تسجيل الخروج</span>
           </button>
         </div>
       </aside>
@@ -248,8 +266,15 @@ function AppContent() {
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top bar */}
         <header className="dalalek-topbar bg-white dark:bg-slate-800 border-b border-gray-100 dark:border-slate-700 px-4 lg:px-6 py-3 flex items-center justify-between gap-2 sm:gap-4 sticky top-0 z-10 print:hidden">
-          <button onClick={() => setSidebarOpen(!sidebarOpen)} className="lg:hidden p-2 text-gray-600 dark:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg">
+          <button type="button" aria-label={sidebarOpen ? 'إغلاق القائمة' : 'فتح القائمة'} aria-expanded={sidebarOpen} aria-controls="dalalek-sidebar" onClick={() => setSidebarOpen(!sidebarOpen)} className="lg:hidden p-2 text-gray-600 dark:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg">
             {sidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
+          <button type="button" onClick={() => setSidebarCollapsed(value => !value)}
+            title={sidebarCollapsed ? 'توسيع القائمة الجانبية' : 'طي القائمة الجانبية'}
+            aria-label={sidebarCollapsed ? 'توسيع القائمة الجانبية' : 'طي القائمة الجانبية'}
+            aria-expanded={!sidebarCollapsed} aria-controls="dalalek-sidebar"
+            className="hidden lg:inline-flex shrink-0 items-center justify-center p-2 rounded-lg text-gray-600 dark:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-700 transition-colors">
+            {sidebarCollapsed ? <PanelRightOpen className="w-5 h-5" /> : <PanelRightClose className="w-5 h-5" />}
           </button>
           <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-slate-400">
             <span className="dalalek-page-label hidden sm:inline text-gray-500 dark:text-slate-300">الصفحة الحالية:</span>
