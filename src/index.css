@@ -135,7 +135,10 @@ body {
   .dalalek-print-meta {
     display: flex !important;
     position: fixed !important;
-    top: 2mm !important;
+    /* Fixed print elements are positioned inside the page content box.
+       Move the repeated header back into the physical top margin, otherwise
+       it overlaps the report title at the start of the content area. */
+    top: -24mm !important;
     left: 10mm !important;
     right: 10mm !important;
     z-index: 2147483647 !important;
