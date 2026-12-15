@@ -113,7 +113,9 @@ body {
 .dalalek-print-settings { position: fixed; left: 16px; bottom: 16px; z-index: 1100; }
 @media print {
   @page {
-    margin: 14mm 10mm 13mm;
+    /* Reserve a clear header band so report titles never collide with the
+       repeated fixed header on the first or following printed pages. */
+    margin: 26mm 10mm 15mm;
 
     @bottom-center {
       content: "صفحة " counter(page) " من " counter(pages);
