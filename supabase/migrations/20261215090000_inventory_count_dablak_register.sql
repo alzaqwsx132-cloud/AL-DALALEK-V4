@@ -78,6 +78,13 @@ BEGIN
   IF inventory_internal.dablak_numeric(p_serial_to)<inventory_internal.dablak_numeric(p_serial_from) THEN
     RAISE EXCEPTION 'نهاية التسلسل يجب أن تساوي بدايته أو تكون أكبر منها';
   END IF;
+  IF EXISTS (SELECT 1 FROM inventory_internal.dablak_rows r
+      WHERE r.item_id=p_item_id AND r.bundle_key=inventory_internal.dablak_numeric(btrim(p_dablak_number)))
+     AND NOT EXISTS (SELECT 1 FROM inventory_internal.dablak_positions p
+      WHERE p.item_id=p_item_id AND p.bundle_key=inventory_internal.dablak_numeric(btrim(p_dablak_number))
+        AND p.kind='warehouse' AND p.location=v_count.warehouse_id AND p.balance=1) THEN
+    RAISE EXCEPTION 'الدبلك % مسجل في الحركات السابقة لكنه غير موجود كرصيد متاح في هذا المستودع.',btrim(p_dablak_number);
+  END IF;
   INSERT INTO public.inventory_count_dablak_lines(
     count_id,item_id,dablak_number,dablak_key,serial_from,serial_to,
     serial_from_key,serial_to_key,created_by
@@ -131,6 +138,14 @@ BEGIN
      OR COALESCE(p_serial_from,'') !~ '^[0-9٠-٩۰-۹]{1,100}$'
      OR COALESCE(p_serial_to,'') !~ '^[0-9٠-٩۰-۹]{1,100}$' THEN RAISE EXCEPTION 'أدخل رقم الدبلك وبداية التسلسل ونهايته بالأرقام فقط'; END IF;
   IF inventory_internal.dablak_numeric(p_serial_to)<inventory_internal.dablak_numeric(p_serial_from) THEN RAISE EXCEPTION 'نهاية التسلسل يجب أن تساوي بدايته أو تكون أكبر منها'; END IF;
+
+  IF EXISTS (SELECT 1 FROM inventory_internal.dablak_rows r
+      WHERE r.item_id=p_item_id AND r.bundle_key=inventory_internal.dablak_numeric(btrim(p_dablak_number)))
+     AND NOT EXISTS (SELECT 1 FROM inventory_internal.dablak_positions p
+      WHERE p.item_id=p_item_id AND p.bundle_key=inventory_internal.dablak_numeric(btrim(p_dablak_number))
+        AND p.kind='warehouse' AND p.location=v_count.warehouse_id AND p.balance=1) THEN
+    RAISE EXCEPTION 'الدبلك % مسجل في الحركات السابقة لكنه غير موجود كرصيد متاح في هذا المستودع.',btrim(p_dablak_number);
+  END IF;
   INSERT INTO public.inventory_count_dablak_lines(count_id,item_id,dablak_number,dablak_key,serial_from,serial_to,serial_from_key,serial_to_key,created_by)
   VALUES(p_count_id,p_item_id,btrim(p_dablak_number),inventory_internal.dablak_numeric(btrim(p_dablak_number)),
     btrim(p_serial_from),btrim(p_serial_to),inventory_internal.dablak_numeric(btrim(p_serial_from)),
