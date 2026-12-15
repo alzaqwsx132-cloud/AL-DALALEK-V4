@@ -106,7 +106,7 @@ export default function VoucherDetailModal({ voucher, onClose, onChanged, onEdit
     ...(hasDablak ? dablakFields.map(field => field.label) : []), 'الملاحظات'];
 
   return <Modal open wide variant="voucher" onClose={onClose} title={`إدارة السندات — عرض سند ${voucher.voucher_number}`} footer={footer}>
-    {canPrint && <style>{`@media print { @page { size: A4 ${printOrientation}; margin: 12mm; } }`}</style>}
+    {canPrint && <style>{`@media print { @page { size: A4 ${printOrientation}; margin: 14mm 10mm 13mm; } }`}</style>}
     <div className={`voucher-v3-detail-view space-y-4 text-slate-900 dark:text-slate-100 ${canPrint ? 'voucher-v3-print' : 'print:hidden'}`} dir="rtl" data-voucher-type={voucher.voucher_type}>
       {printOptions && canPrint && <div className="voucher-v3-print-options flex flex-wrap gap-4 p-3 bg-blue-50 dark:bg-slate-700 rounded-lg text-slate-900 dark:text-slate-100 text-sm">
         <label>اتجاه الورقة <select value={printOrientation} onChange={(e) => setPrintOrientation(e.target.value as 'portrait'|'landscape')} className={inputClass}><option value="landscape">أفقي A4</option><option value="portrait">عمودي A4</option></select></label>
