@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import type { DablakFields } from './dablak';
 import { inventorySessionsEnabled } from './inventorySession';
 import { stocktakeRpc } from './stocktakeAccount';
 import { notifyStockChanged } from './stock';
@@ -70,6 +71,25 @@ export async function saveInventoryCountDablak(countId: string, itemId: string, 
 }
 export async function deleteInventoryCountDablak(id: string): Promise<void> {
   await countOperation<void>('delete_inventory_count_dablak', { p_id: id });
+}
+export async function saveInventoryCountDablakBatch(
+  countId: string,
+  itemId: string,
+  bundles: DablakFields[],
+): Promise<InventoryCountDablakLine[]> {
+  const data = await countOperation<InventoryCountDablakLine[]>('save_inventory_count_dablak_batch', {
+    p_count_id: countId,
+    p_item_id: itemId,
+    p_rows: bundles.map(bundle => ({
+      dablak_number: bundle.dablakNumber,
+      serial_from: bundle.serialFrom,
+      serial_to: bundle.serialTo,
+    })),
+  });
+  if (!Array.isArray(data) || data.length !== bundles.length) {
+    throw new Error('لم يرجع النظام جميع أرقام الدبالك التي تم حفظها.');
+  }
+  return data;
 }
 export async function submitInventoryCount(id: string): Promise<void> {
   await countOperation<void>('submit_inventory_count', { p_count_id: id });
