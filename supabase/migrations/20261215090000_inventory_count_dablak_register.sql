@@ -179,7 +179,7 @@ $$;
 CREATE FUNCTION inventory_internal.insert_inventory_count_dablak_batch(
   p_actor uuid,p_count_id uuid,p_item_id uuid,p_rows jsonb
 ) RETURNS jsonb
-LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE
   v_count public.inventory_counts%ROWTYPE;
   v_row jsonb;
@@ -221,130 +221,9 @@ BEGIN
     v_from := btrim(coalesce(v_row->>'serial_from',''));
     v_to := btrim(coalesce(v_row->>'serial_to',''));
 
-    IF v_number !~ '^[0-9٠-٩۰-۹]{1,100}
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
-DECLARE actor uuid:=dalalek_stocktake.require_actor(p_token);
-BEGIN
-  IF NOT dalalek_stocktake.allowed(actor,'view') THEN RAISE EXCEPTION 'لا تملك صلاحية عرض الجرد' USING ERRCODE='42501'; END IF;
-  RETURN COALESCE((SELECT jsonb_agg(to_jsonb(c) || jsonb_build_object(
-    'warehouse',(SELECT jsonb_build_object('name',w.name) FROM public.warehouses w WHERE w.id=c.warehouse_id),
-    'adjustment',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',v.id,'voucher_number',v.voucher_number))
-      FROM public.vouchers v WHERE v.inventory_count_id=c.id),'[]'::jsonb),
-    'lines',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',l.id,'count_id',l.count_id,'item_id',l.item_id,
-      'expected_quantity',l.expected_quantity,'counted_quantity',l.counted_quantity,'base_unit',l.base_unit,'notes',l.notes,
-      'item',jsonb_build_object('id',i.id,'name',i.name,'code',i.code,'unit',i.unit),
-      'dablak_lines',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',d.id,'dablak_number',d.dablak_number,
-        'serial_from',d.serial_from,'serial_to',d.serial_to) ORDER BY d.dablak_key)
-        FROM public.inventory_count_dablak_lines d WHERE d.count_id=l.count_id AND d.item_id=l.item_id),'[]'::jsonb))
-      ORDER BY i.name)
-      FROM public.inventory_count_lines l JOIN public.items i ON i.id=l.item_id WHERE l.count_id=c.id),'[]'::jsonb))
-    ORDER BY c.created_at DESC) FROM (
-      SELECT id,warehouse_id,scope,status,count_date,notes,created_at,approved_at
-      FROM public.inventory_counts ORDER BY created_at DESC LIMIT 200
-    ) c),'[]'::jsonb);
-END;
-$$;
-
-REVOKE ALL ON FUNCTION public.save_inventory_count_dablak(uuid,uuid,text,text,text),
-  public.delete_inventory_count_dablak(uuid),
-  public.app_save_inventory_count_dablak(text,uuid,uuid,text,text,text),
-  public.app_delete_inventory_count_dablak(text,uuid),
-  public.save_inventory_count_dablak_batch(uuid,uuid,jsonb),
-  public.app_save_inventory_count_dablak_batch(text,uuid,uuid,jsonb),
-  public.read_stocktake_counts(text)
-  FROM PUBLIC,anon,authenticated;
-GRANT EXECUTE ON FUNCTION public.save_inventory_count_dablak(uuid,uuid,text,text,text),
-  public.delete_inventory_count_dablak(uuid),
-  public.app_save_inventory_count_dablak(text,uuid,uuid,text,text,text),
-  public.app_delete_inventory_count_dablak(text,uuid),
-  public.save_inventory_count_dablak_batch(uuid,uuid,jsonb),
-  public.app_save_inventory_count_dablak_batch(text,uuid,uuid,jsonb),
-  public.read_stocktake_counts(text)
-  TO anon,authenticated;
-
-NOTIFY pgrst,'reload schema';
-COMMIT;
-
-       OR v_from !~ '^[0-9٠-٩۰-۹]{1,100}
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
-DECLARE actor uuid:=dalalek_stocktake.require_actor(p_token);
-BEGIN
-  IF NOT dalalek_stocktake.allowed(actor,'view') THEN RAISE EXCEPTION 'لا تملك صلاحية عرض الجرد' USING ERRCODE='42501'; END IF;
-  RETURN COALESCE((SELECT jsonb_agg(to_jsonb(c) || jsonb_build_object(
-    'warehouse',(SELECT jsonb_build_object('name',w.name) FROM public.warehouses w WHERE w.id=c.warehouse_id),
-    'adjustment',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',v.id,'voucher_number',v.voucher_number))
-      FROM public.vouchers v WHERE v.inventory_count_id=c.id),'[]'::jsonb),
-    'lines',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',l.id,'count_id',l.count_id,'item_id',l.item_id,
-      'expected_quantity',l.expected_quantity,'counted_quantity',l.counted_quantity,'base_unit',l.base_unit,'notes',l.notes,
-      'item',jsonb_build_object('id',i.id,'name',i.name,'code',i.code,'unit',i.unit),
-      'dablak_lines',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',d.id,'dablak_number',d.dablak_number,
-        'serial_from',d.serial_from,'serial_to',d.serial_to) ORDER BY d.dablak_key)
-        FROM public.inventory_count_dablak_lines d WHERE d.count_id=l.count_id AND d.item_id=l.item_id),'[]'::jsonb))
-      ORDER BY i.name)
-      FROM public.inventory_count_lines l JOIN public.items i ON i.id=l.item_id WHERE l.count_id=c.id),'[]'::jsonb))
-    ORDER BY c.created_at DESC) FROM (
-      SELECT id,warehouse_id,scope,status,count_date,notes,created_at,approved_at
-      FROM public.inventory_counts ORDER BY created_at DESC LIMIT 200
-    ) c),'[]'::jsonb);
-END;
-$$;
-
-REVOKE ALL ON FUNCTION public.save_inventory_count_dablak(uuid,uuid,text,text,text),
-  public.delete_inventory_count_dablak(uuid),
-  public.app_save_inventory_count_dablak(text,uuid,uuid,text,text,text),
-  public.app_delete_inventory_count_dablak(text,uuid),
-  public.read_stocktake_counts(text)
-  FROM PUBLIC,anon,authenticated;
-GRANT EXECUTE ON FUNCTION public.save_inventory_count_dablak(uuid,uuid,text,text,text),
-  public.delete_inventory_count_dablak(uuid),
-  public.app_save_inventory_count_dablak(text,uuid,uuid,text,text,text),
-  public.app_delete_inventory_count_dablak(text,uuid),
-  public.read_stocktake_counts(text)
-  TO anon,authenticated;
-
-NOTIFY pgrst,'reload schema';
-COMMIT;
-
-       OR v_to !~ '^[0-9٠-٩۰-۹]{1,100}
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
-DECLARE actor uuid:=dalalek_stocktake.require_actor(p_token);
-BEGIN
-  IF NOT dalalek_stocktake.allowed(actor,'view') THEN RAISE EXCEPTION 'لا تملك صلاحية عرض الجرد' USING ERRCODE='42501'; END IF;
-  RETURN COALESCE((SELECT jsonb_agg(to_jsonb(c) || jsonb_build_object(
-    'warehouse',(SELECT jsonb_build_object('name',w.name) FROM public.warehouses w WHERE w.id=c.warehouse_id),
-    'adjustment',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',v.id,'voucher_number',v.voucher_number))
-      FROM public.vouchers v WHERE v.inventory_count_id=c.id),'[]'::jsonb),
-    'lines',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',l.id,'count_id',l.count_id,'item_id',l.item_id,
-      'expected_quantity',l.expected_quantity,'counted_quantity',l.counted_quantity,'base_unit',l.base_unit,'notes',l.notes,
-      'item',jsonb_build_object('id',i.id,'name',i.name,'code',i.code,'unit',i.unit),
-      'dablak_lines',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',d.id,'dablak_number',d.dablak_number,
-        'serial_from',d.serial_from,'serial_to',d.serial_to) ORDER BY d.dablak_key)
-        FROM public.inventory_count_dablak_lines d WHERE d.count_id=l.count_id AND d.item_id=l.item_id),'[]'::jsonb))
-      ORDER BY i.name)
-      FROM public.inventory_count_lines l JOIN public.items i ON i.id=l.item_id WHERE l.count_id=c.id),'[]'::jsonb))
-    ORDER BY c.created_at DESC) FROM (
-      SELECT id,warehouse_id,scope,status,count_date,notes,created_at,approved_at
-      FROM public.inventory_counts ORDER BY created_at DESC LIMIT 200
-    ) c),'[]'::jsonb);
-END;
-$$;
-
-REVOKE ALL ON FUNCTION public.save_inventory_count_dablak(uuid,uuid,text,text,text),
-  public.delete_inventory_count_dablak(uuid),
-  public.app_save_inventory_count_dablak(text,uuid,uuid,text,text,text),
-  public.app_delete_inventory_count_dablak(text,uuid),
-  public.read_stocktake_counts(text)
-  FROM PUBLIC,anon,authenticated;
-GRANT EXECUTE ON FUNCTION public.save_inventory_count_dablak(uuid,uuid,text,text,text),
-  public.delete_inventory_count_dablak(uuid),
-  public.app_save_inventory_count_dablak(text,uuid,uuid,text,text,text),
-  public.app_delete_inventory_count_dablak(text,uuid),
-  public.read_stocktake_counts(text)
-  TO anon,authenticated;
-
-NOTIFY pgrst,'reload schema';
-COMMIT;
- THEN
+    IF v_number !~ '^[0-9٠-٩۰-۹]{1,100}$'
+       OR v_from !~ '^[0-9٠-٩۰-۹]{1,100}$'
+       OR v_to !~ '^[0-9٠-٩۰-۹]{1,100}$' THEN
       RAISE EXCEPTION 'أحد أسطر الدفعة يحتوي على رقم دبلك أو تسلسل غير صحيح.';
     END IF;
 
@@ -403,14 +282,14 @@ COMMIT;
 
   RETURN v_result;
 END;
-$;
+$$;
 REVOKE ALL ON FUNCTION inventory_internal.insert_inventory_count_dablak_batch(uuid,uuid,uuid,jsonb)
   FROM PUBLIC,anon,authenticated;
 
 CREATE FUNCTION public.save_inventory_count_dablak_batch(
   p_count_id uuid,p_item_id uuid,p_rows jsonb
 ) RETURNS jsonb
-LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE v_actor uuid:=public.require_app_user_id();
 BEGIN
   IF NOT (public.user_can(v_actor,'balances','edit') OR public.user_can(v_actor,'balances','add')) THEN
@@ -418,12 +297,12 @@ BEGIN
   END IF;
   RETURN inventory_internal.insert_inventory_count_dablak_batch(v_actor,p_count_id,p_item_id,p_rows);
 END;
-$;
+$$;
 
 CREATE FUNCTION public.app_save_inventory_count_dablak_batch(
   p_token text,p_count_id uuid,p_item_id uuid,p_rows jsonb
 ) RETURNS jsonb
-LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE v_actor uuid:=dalalek_stocktake.require_actor(p_token);
 BEGIN
   IF NOT (dalalek_stocktake.allowed(v_actor,'edit') OR dalalek_stocktake.allowed(v_actor,'add')) THEN
@@ -431,7 +310,7 @@ BEGIN
   END IF;
   RETURN inventory_internal.insert_inventory_count_dablak_batch(v_actor,p_count_id,p_item_id,p_rows);
 END;
-$;
+$$;
 
 CREATE OR REPLACE FUNCTION public.read_stocktake_counts(p_token text) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
@@ -461,12 +340,16 @@ REVOKE ALL ON FUNCTION public.save_inventory_count_dablak(uuid,uuid,text,text,te
   public.delete_inventory_count_dablak(uuid),
   public.app_save_inventory_count_dablak(text,uuid,uuid,text,text,text),
   public.app_delete_inventory_count_dablak(text,uuid),
+  public.save_inventory_count_dablak_batch(uuid,uuid,jsonb),
+  public.app_save_inventory_count_dablak_batch(text,uuid,uuid,jsonb),
   public.read_stocktake_counts(text)
   FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.save_inventory_count_dablak(uuid,uuid,text,text,text),
   public.delete_inventory_count_dablak(uuid),
   public.app_save_inventory_count_dablak(text,uuid,uuid,text,text,text),
   public.app_delete_inventory_count_dablak(text,uuid),
+  public.save_inventory_count_dablak_batch(uuid,uuid,jsonb),
+  public.app_save_inventory_count_dablak_batch(text,uuid,uuid,jsonb),
   public.read_stocktake_counts(text)
   TO anon,authenticated;
 
