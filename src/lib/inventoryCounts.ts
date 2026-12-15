@@ -6,6 +6,7 @@ export { validateCountQuantity } from './inventoryCountValidation';
 
 export type CountStatus = 'draft' | 'counting' | 'submitted' | 'approved' | 'closed' | 'cancelled';
 export type CountScope = 'full' | 'partial';
+export type InventoryCountDablakLine = { id: string; dablak_number: string; serial_from: string; serial_to: string; };
 export type InventoryCountLine = {
   id: string;
   count_id: string;
@@ -14,7 +15,7 @@ export type InventoryCountLine = {
   counted_quantity: number | null;
   base_unit: string;
   notes: string | null;
-  item: { id: string; name: string; code: string; unit: string } | null;
+  item: { id: string; name: string; code: string; unit: string } | null;\n  dablak_lines: InventoryCountDablakLine[];
 };
 export type InventoryCount = {
   id: string;
@@ -37,7 +38,7 @@ export async function getInventoryCounts(): Promise<InventoryCount[]> {
     warehouse:warehouses(name),
     adjustment:vouchers!vouchers_inventory_count_id_fkey(id,voucher_number),
     lines:inventory_count_lines(id, count_id, item_id, expected_quantity, counted_quantity, base_unit, notes,
-      item:items(id, name, code, unit))
+      item:items(id, name, code, unit),\n      dablak_lines:inventory_count_dablak_lines(id,dablak_number,serial_from,serial_to))
   `).order('created_at', { ascending: false }).limit(200);
   if (error) throw error;
   return (data ?? []) as unknown as InventoryCount[];
@@ -62,7 +63,7 @@ export async function saveInventoryCountLine(id: string, itemId: string, quantit
     p_count_id: id, p_item_id: itemId, p_quantity: quantity, p_notes: notes || null,
   });
 }
-export async function submitInventoryCount(id: string): Promise<void> {
+export async function saveInventoryCountDablak(countId: string, itemId: string, dablakNumber: string, serialFrom: string, serialTo: string): Promise<string> {\n  return countOperation<string>('save_inventory_count_dablak', { p_count_id: countId, p_item_id: itemId, p_dablak_number: dablakNumber, p_serial_from: serialFrom, p_serial_to: serialTo });\n}\nexport async function deleteInventoryCountDablak(id: string): Promise<void> {\n  await countOperation<void>('delete_inventory_count_dablak', { p_id: id });\n}\nexport async function submitInventoryCount(id: string): Promise<void> {
   await countOperation<void>('submit_inventory_count', { p_count_id: id });
   notifyStockChanged();
 }
