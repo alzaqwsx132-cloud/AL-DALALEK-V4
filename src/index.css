@@ -105,12 +105,55 @@ body {
   }
 }
 
-/* Print styles - ensure full page content prints */
+/* Shared print header used by voucher, inventory-count and other reports. */
+.dalalek-print-meta { display: none; }
+
+/* Print layout follows the fuel-ledger paper: A4 landscape, white pages,
+   repeated Baghdad timestamp header and a page-number footer. */
 @media print {
   @page {
-    size: A4;
-    margin: 0.5cm;
+    size: A4 landscape;
+    margin: 14mm 10mm 13mm;
+
+    @bottom-center {
+      content: "صفحة " counter(page) " من " counter(pages);
+      font-family: Arial, Tahoma, sans-serif;
+      font-size: 8pt;
+      color: #454545;
+    }
+
+    @bottom-left {
+      content: "AL-DALALEK";
+      font-family: Arial, Tahoma, sans-serif;
+      font-size: 8pt;
+      color: #454545;
+    }
   }
+
+  .dalalek-print-meta {
+    display: flex !important;
+    position: fixed !important;
+    top: 2mm !important;
+    left: 10mm !important;
+    right: 10mm !important;
+    z-index: 2147483647 !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 12px !important;
+    padding: 0 0 2mm !important;
+    border-bottom: 1px solid #a7a7a7 !important;
+    background: #fff !important;
+    color: #333 !important;
+    font-family: Arial, Tahoma, sans-serif !important;
+    font-size: 8.5pt !important;
+    line-height: 1.2 !important;
+    direction: rtl !important;
+  }
+
+  .dalalek-print-meta strong { color: #315c49 !important; font-size: 9pt !important; }
+  .dalalek-print-meta span { color: #454545 !important; font-size: 8pt !important; }
+
+
   html, body, #root {
     background: white !important;
     color: black !important;
