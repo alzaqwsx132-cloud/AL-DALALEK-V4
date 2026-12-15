@@ -112,7 +112,7 @@ export default function VoucherDetailModal({ voucher, onClose, onChanged, onEdit
         <label>اتجاه الورقة <select value={printOrientation} onChange={(e) => setPrintOrientation(e.target.value as 'portrait'|'landscape')} className={inputClass}><option value="landscape">أفقي A4</option><option value="portrait">عمودي A4</option></select></label>
         <label className="flex items-center gap-2"><input type="checkbox" checked={printNotes} onChange={(e) => setPrintNotes(e.target.checked)}/>طباعة الملاحظات</label>
         <label className="flex items-center gap-2"><input type="checkbox" checked={printHeader} onChange={(e) => setPrintHeader(e.target.checked)}/>طباعة الترويسة</label>
-        <p className="self-end text-xs">حجم خط العناوين 16، التفاصيل 14</p>
+        <div className="self-end text-xs space-y-1"><p>حجم خط العناوين 16، التفاصيل 14</p><p>الترويسة: اسم النظام وتاريخ ووقت الطباعة بتوقيت بغداد.</p><p>التذييل: اسم AL-DALALEK ورقم الصفحة من إجمالي الصفحات.</p></div>
       </div>}
       <div className={printHeader ? '' : 'voucher-v3-no-print-header'}>
         <h3 className="hidden print:block font-bold mb-2">{typeLabel} — {voucher.voucher_number}</h3>
