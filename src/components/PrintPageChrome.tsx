@@ -4,12 +4,29 @@ import { createPortal } from 'react-dom';
 type PrintOrientation = 'portrait' | 'landscape';
 type PrintFontSize = 14 | 16 | 18;
 
+const SYSTEM_NAME = 'نظام إدارة الدبالك';
+
 function formatPrintDate() {
   return new Intl.DateTimeFormat('ar-IQ', {
     dateStyle: 'medium',
     timeStyle: 'short',
     timeZone: 'Asia/Baghdad',
   }).format(new Date());
+}
+
+function cssString(value: string) {
+  return `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/[\r\n]+/g, ' ')}"`;
+}
+
+function buildPrintCss(orientation: PrintOrientation) {
+  const stamp = `تاريخ ووقت الطباعة: ${formatPrintDate()}`;
+  return `@media print {
+    @page {
+      size: A4 ${orientation};
+      @top-left { content: ${cssString(stamp)} !important; }
+      @top-right { content: ${cssString(SYSTEM_NAME)} !important; }
+    }
+  }`;
 }
 
 function readOrientation(): PrintOrientation {
@@ -31,23 +48,24 @@ function readFontSize(): PrintFontSize {
 
 /**
  * Shared print controls for every page: A4 orientation and readable text size.
- * The repeated header is outside #root so it remains visible when voucher
- * printing hides the application root. The page-number footer lives in @page.
+ * The repeated header and footer are CSS @page margin boxes, so they repeat on
+ * every printed page inside the page margins and never overlap the content.
+ * The timestamp is refreshed right before printing (Baghdad time).
  */
 export default function PrintPageChrome() {
-  const timeRef = useRef<HTMLSpanElement>(null);
+  const styleRef = useRef<HTMLStyleElement>(null);
   const [orientation, setOrientation] = useState<PrintOrientation>(readOrientation);
   const [fontSize, setFontSize] = useState<PrintFontSize>(readFontSize);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   useEffect(() => {
-    const updateTime = () => {
-      if (timeRef.current) timeRef.current.textContent = 'تاريخ ووقت الطباعة: ' + formatPrintDate();
+    const updateHeader = () => {
+      if (styleRef.current) styleRef.current.textContent = buildPrintCss(orientation);
     };
-    updateTime();
-    window.addEventListener('beforeprint', updateTime);
-    return () => window.removeEventListener('beforeprint', updateTime);
-  }, []);
+    updateHeader();
+    window.addEventListener('beforeprint', updateHeader);
+    return () => window.removeEventListener('beforeprint', updateHeader);
+  }, [orientation]);
 
   useEffect(() => {
     document.documentElement.style.setProperty('--dalalek-print-font-size', `${fontSize}px`);
@@ -68,11 +86,7 @@ export default function PrintPageChrome() {
 
   return createPortal(
     <>
-      <style>{`@media print { @page { size: A4 ${orientation}; } }`}</style>
-      <div className="dalalek-print-meta" aria-hidden="true" dir="rtl">
-        <strong>نظام إدارة الدبالك</strong>
-        <span ref={timeRef}>تاريخ ووقت الطباعة: {formatPrintDate()}</span>
-      </div>
+      <style ref={styleRef} />
       <div className="dalalek-print-settings print:hidden" dir="rtl">
         {settingsOpen && (
           <section className="absolute bottom-full left-0 mb-2 w-64 rounded-xl border border-slate-200 bg-white p-4 text-slate-900 shadow-xl dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100">
