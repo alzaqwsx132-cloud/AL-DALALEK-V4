@@ -16,6 +16,7 @@ import { dablakRoute, effectiveVoucherLocations, recordedBundleAtRoute, resolveD
 import DablakNumberLookup from '@/components/DablakNumberLookup';
 import DablakIssuePicker from '@/components/DablakIssuePicker';
 import { prepareBulkVoucherLines, requireBulkDablakQuantity, validateDablakBatch, type DablakBatch } from '@/lib/dablakBulk';
+import { auditDayKey } from '@/lib/auditTime';
 
 type FormData = {
   transaction_type: TransactionType;
@@ -55,7 +56,7 @@ function bulkLocations(form: FormData) {
   }
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => auditDayKey(new Date().toISOString());
 
 const inputClass = 'voucher-v3-input w-full rounded-lg border border-blue-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white px-3 py-2 text-sm';
 const headClass = 'border-l border-blue-200 dark:border-slate-600 px-3 py-2.5 text-right text-xs font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap';
@@ -143,7 +144,7 @@ export default function VoucherFormModal({ items, warehouses, departments, onClo
   }, []);
 
   const finalWarehouseIds = new Set(warehouses.filter(warehouse =>
-    ('dablak_final_storage' in warehouse && warehouse.dablak_final_storage === true) ||
+    warehouse.dablak_final_storage === true ||
     /^(?:مستودع )?المنتهي والمفقود$/.test(warehouse.name.trim().replace(/\s+/g, ' ')),
   ).map(warehouse => warehouse.id));
   const blockedDeparture = (warehouseId: string | null) =>

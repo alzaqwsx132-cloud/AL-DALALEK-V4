@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom';
-import { type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 
 type ModalProps = {
@@ -13,6 +13,28 @@ type ModalProps = {
 };
 
 export default function Modal({ open, onClose, title, children, footer, wide = false, variant }: ModalProps) {
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    if (!open) return;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        onCloseRef.current();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+      previousFocus?.focus();
+    };
+  }, [open]);
+
   if (!open) return null;
 
   const dialog = (
@@ -30,5 +52,5 @@ export default function Modal({ open, onClose, title, children, footer, wide = f
       </div>
     </div>
   );
-  return variant === 'voucher' ? createPortal(dialog, document.body) : dialog;
+  return createPortal(dialog, document.body);
 }

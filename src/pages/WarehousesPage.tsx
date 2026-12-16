@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Plus, Pencil, Trash2, Search, Warehouse, MapPin } from 'lucide-react';
-import { fetchWarehouses, createWarehouse, updateWarehouse, deleteWarehouse } from '@/lib/database';
+import { fetchWarehouses, createWarehouse, updateWarehouse, deleteWarehouse, logAudit } from '@/lib/database';
 import type { Warehouse as WarehouseType } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { useToast } from '@/components/Toast';
@@ -12,7 +12,7 @@ const emptyForm: FormData = { name: '', code: '', location: '' };
 
 export default function WarehousesPage() {
   const { show } = useToast();
-  const { hasPermission } = useAuth();
+  const { user, hasPermission } = useAuth();
   const canAdd = hasPermission('warehouses', 'add');
   const canEdit = hasPermission('warehouses', 'edit');
   const canDelete = hasPermission('warehouses', 'delete');
@@ -62,13 +62,15 @@ export default function WarehousesPage() {
           name: form.name.trim(),
           location: form.location.trim() || null,
         });
+        await logAudit('update', 'warehouses', `تعديل المستودع ${form.name.trim()}`, user?.username, editing.id);
         show('تم تعديل المستودع بنجاح');
       } else {
-        await createWarehouse({
+        const created = await createWarehouse({
           name: form.name.trim(),
           code: '',
           location: form.location.trim() || null,
         });
+        await logAudit('create', 'warehouses', `إضافة المستودع ${form.name.trim()}`, user?.username, created.id);
         show('تم إضافة المستودع بنجاح');
       }
       setModalOpen(false);
@@ -85,6 +87,7 @@ export default function WarehousesPage() {
     if (!canDelete || !deleteTarget) return;
     try {
       await deleteWarehouse(deleteTarget.id);
+      await logAudit('delete', 'warehouses', `حذف المستودع ${deleteTarget.name}`, user?.username, deleteTarget.id);
       show('تم حذف المستودع بنجاح');
       setDeleteTarget(null);
       await load();

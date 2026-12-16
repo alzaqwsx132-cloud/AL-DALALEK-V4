@@ -109,7 +109,6 @@ body {
    repeated Baghdad timestamp header and a page-number footer. The header and
    footer live in @page margin boxes, so the browser repeats them inside the
    page margins and they can never clip or overlap report content. */
-.dalalek-print-settings { position: fixed; left: 16px; bottom: 16px; z-index: 1100; }
 @media print {
   @page {
     /* Reserve clear bands for the repeated header and footer margin boxes. */
@@ -290,11 +289,11 @@ body {
   .dark .divide-slate-700 > * + * {
     border-color: #d1d5db !important;
   }
-  /* Force a light, compact print layout even when the screen is dark. */
-  html.dark * {
-    background-color: white !important;
-    color: #111827 !important;
-    border-color: #d1d5db !important;
+}
+/* Table rows hidden by client-side pagination on screen must still print. */
+@media screen {
+  .page-offscreen-row {
+    display: none;
   }
 }
 /* V3 voucher design: scoped to voucher dialogs, leaves all other pages unchanged. */

@@ -17,8 +17,12 @@ export function useTheme() {
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<Theme>(() => {
-    const stored = localStorage.getItem('warehouse_theme') as Theme | null;
-    return stored ?? 'light';
+    try {
+      const stored = localStorage.getItem('warehouse_theme') as Theme | null;
+      return stored === 'dark' || stored === 'light' ? stored : 'light';
+    } catch {
+      return 'light';
+    }
   });
 
   useEffect(() => {
@@ -29,7 +33,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     };
 
     applyTheme();
-    localStorage.setItem('warehouse_theme', theme);
+    try {
+      localStorage.setItem('warehouse_theme', theme);
+    } catch {
+      /* Private mode or full storage: keep the theme for this session only. */
+    }
 
     const handleBeforePrint = () => root.classList.remove('dark');
     const handleAfterPrint = () => applyTheme();

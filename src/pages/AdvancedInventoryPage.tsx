@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { ClipboardCheck, FileSpreadsheet, Printer, RefreshCw, Search, ShieldCheck } from 'lucide-react';
+import { openPrintDialog } from '@/lib/printSettings';
 import { fetchItems, fetchWarehouses } from '@/lib/database';
 import { useAuth } from '@/lib/auth';
 import { useToast } from '@/components/Toast';
@@ -159,7 +160,7 @@ export default function AdvancedInventoryPage({ onOpenVoucher }: { onOpenVoucher
       <div className="flex gap-2 flex-wrap">
         <button onClick={() => void load()} disabled={loading || busy} className="px-3 py-2 rounded-lg bg-white dark:bg-slate-700 text-gray-700 dark:text-slate-200 border border-gray-200 dark:border-slate-600 flex items-center gap-2"><RefreshCw size={16}/>تحديث</button>
         <button onClick={download} disabled={!selected || !hasPermission('inventory_counts','export')} className="px-3 py-2 rounded-lg bg-white dark:bg-slate-700 text-gray-700 dark:text-slate-200 border border-gray-200 dark:border-slate-600 flex items-center gap-2"><FileSpreadsheet size={16}/>Excel / CSV</button>
-        <button onClick={() => window.print()} disabled={!selected || !hasPermission('inventory_counts','print')} className="px-3 py-2 rounded-lg bg-white dark:bg-slate-700 text-gray-700 dark:text-slate-200 border border-gray-200 dark:border-slate-600 flex items-center gap-2"><Printer size={16}/>طباعة / حفظ PDF</button>
+        <button onClick={() => openPrintDialog()} disabled={!selected || !hasPermission('inventory_counts','print')} className="px-3 py-2 rounded-lg bg-white dark:bg-slate-700 text-gray-700 dark:text-slate-200 border border-gray-200 dark:border-slate-600 flex items-center gap-2"><Printer size={16}/>طباعة / حفظ PDF</button>
       </div>
     </div>
     <div className="p-3 rounded-lg border border-amber-200 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200 text-sm flex items-start gap-2">

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Package, Warehouse, Building2, FileText, Boxes, BarChart3 } from 'lucide-react';
 import { fetchItems, fetchWarehouses, fetchDepartments } from '@/lib/database';
-import { fetchVouchers } from '@/lib/vouchers';
+import { fetchVoucherListSummaries, type VoucherListSummary } from '@/lib/vouchers';
 import { fetchLowStockAlerts, STOCK_CHANGED_EVENT } from '@/lib/stock';
 import { transactionTypes, voucherTypeConfig } from '@/lib/voucherTypes';
-import type { Voucher, LowStockAlert, TransactionType, Warehouse as WarehouseRecord } from '@/lib/supabase';
+import type { LowStockAlert, TransactionType, Warehouse as WarehouseRecord } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import BarChart from '@/components/BarChart';
 import LowStockPanel from '@/components/LowStockPanel';
@@ -37,7 +37,7 @@ export default function Dashboard({ onNavigate, canNavigate }: { onNavigate: (pa
     drafts: 0,
     countByType: Object.fromEntries(transactionTypes.map((type) => [type, 0])) as Record<TransactionType, number>,
   });
-  const [recentVouchers, setRecentVouchers] = useState<Voucher[]>([]);
+  const [recentVouchers, setRecentVouchers] = useState<VoucherListSummary[]>([]);
   const [alerts, setAlerts] = useState<LowStockAlert[]>([]);
   const [warehouseList, setWarehouseList] = useState<WarehouseRecord[]>([]);
   const [selectedWarehouseId, setSelectedWarehouseId] = useState('all');
@@ -50,7 +50,7 @@ export default function Dashboard({ onNavigate, canNavigate }: { onNavigate: (pa
         canItems ? fetchItems() : [],
         canWarehouses ? fetchWarehouses() : [],
         canDepartments ? fetchDepartments() : [],
-        canVouchers && voucherScope ? fetchVouchers(voucherScope.split(',') as TransactionType[]) : [],
+        canVouchers && voucherScope ? fetchVoucherListSummaries(voucherScope.split(',') as TransactionType[]) : [],
         canAlerts ? fetchLowStockAlerts() : [],
       ]);
       const vouchers = allVouchers.filter(voucher => !voucher.inventory_count_id);
@@ -213,7 +213,7 @@ export default function Dashboard({ onNavigate, canNavigate }: { onNavigate: (pa
               <div key={v.id} className="px-6 py-3 flex items-center justify-between gap-3 hover:bg-gray-50 dark:hover:bg-slate-700/50 transition-colors">
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-gray-800 dark:text-slate-200 truncate">
-                    {v.lines[0]?.items?.name ?? '—'}{v.lines.length > 1 ? ` (+${v.lines.length - 1})` : ''}
+                    {v.materials[0]?.items?.name ?? '—'}{v.materials.length > 1 ? ` (+${v.materials.length - 1})` : ''}
                   </p>
                   <p className="text-xs text-gray-400 dark:text-slate-500">{v.voucher_number} · {v.voucher_date}</p>
                 </div>

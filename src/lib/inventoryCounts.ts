@@ -35,16 +35,23 @@ export type InventoryCount = {
 
 export async function getInventoryCounts(): Promise<InventoryCount[]> {
   if (!inventorySessionsEnabled) return stocktakeRpc<InventoryCount[]>('read_stocktake_counts');
-  const { data, error } = await supabase.from('inventory_counts').select(`
-    id, warehouse_id, scope, status, count_date, notes, created_at, approved_at,
-    warehouse:warehouses(name),
-    adjustment:vouchers!vouchers_inventory_count_id_fkey(id,voucher_number),
-    lines:inventory_count_lines(id, count_id, item_id, expected_quantity, counted_quantity, base_unit, notes,
-      item:items(id, name, code, unit),
-      dablak_lines:inventory_count_dablak_lines(id,dablak_number,serial_from,serial_to))
-  `).order('created_at', { ascending: false }).limit(200);
-  if (error) throw error;
-  return (data ?? []) as unknown as InventoryCount[];
+  const rows: InventoryCount[] = [];
+  const pageSize = 200;
+  for (;;) {
+    const { data, error } = await supabase.from('inventory_counts').select(`
+      id, warehouse_id, scope, status, count_date, notes, created_at, approved_at,
+      warehouse:warehouses(name),
+      adjustment:vouchers!vouchers_inventory_count_id_fkey(id,voucher_number),
+      lines:inventory_count_lines(id, count_id, item_id, expected_quantity, counted_quantity, base_unit, notes,
+        item:items(id, name, code, unit),
+        dablak_lines:inventory_count_dablak_lines(id,dablak_number,serial_from,serial_to))
+    `).order('created_at', { ascending: false }).order('id', { ascending: false })
+      .range(rows.length, rows.length + pageSize - 1);
+    if (error) throw error;
+    const page = (data ?? []) as unknown as InventoryCount[];
+    rows.push(...page);
+    if (page.length < pageSize) return rows;
+  }
 }
 
 async function countOperation<T>(name: string, args: Record<string, unknown>): Promise<T> {

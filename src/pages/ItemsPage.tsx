@@ -1,5 +1,6 @@
 import { signItemAttachments } from '@/lib/database';
 import { useEffect, useState } from 'react';
+import { openPrintDialog } from '@/lib/printSettings';
 import { Plus, Pencil, Trash2, Search, Package, ImagePlus, X, Upload, Printer, FileText, Download, Eye, ZoomIn, Warehouse } from 'lucide-react';
 import { fetchItems, createItem, updateItem, deleteItem, uploadItemImage, deleteItemImage, uploadItemFile, logAudit } from '@/lib/database';
 import { dablakCopyCounts, dablakTypeLabels, type DablakCopyCount, type DablakType, type Item } from '@/lib/supabase';
@@ -45,6 +46,11 @@ export default function ItemsPage({ onOpenMovements }: { onOpenMovements?: (item
   const [attachmentUrls, setAttachmentUrls] = useState<Record<string,string>>({});
   const attachmentUrl = (url: string) => attachmentUrls[url] ?? url;
   const [stockItem, setStockItem] = useState<Item | null>(null);
+  const [removedAttachments, setRemovedAttachments] = useState<string[]>([]);
+  const queueRemovedAttachment = (url: string) => {
+    if (!url) return;
+    setRemovedAttachments((current) => current.includes(url) ? current : [...current, url]);
+  };
 
   const load = async () => {
     try {
@@ -88,12 +94,14 @@ export default function ItemsPage({ onOpenMovements }: { onOpenMovements?: (item
 
   const openAdd = () => {
     setEditingItem(null);
+    setRemovedAttachments([]);
     setForm(emptyForm);
     setModalOpen(true);
   };
 
   const openEdit = (item: Item) => {
     setEditingItem(item);
+    setRemovedAttachments([]);
     setForm({
       name: item.name,
       code: item.code,
@@ -110,9 +118,11 @@ export default function ItemsPage({ onOpenMovements }: { onOpenMovements?: (item
   };
 
   const handleImageUpload = async (file: File) => {
+    const previousUrl = form.image_url;
     setUploading(true);
     try {
       const url = await uploadItemImage(file);
+      if (previousUrl && previousUrl !== url) queueRemovedAttachment(previousUrl);
       setForm((prev) => ({ ...prev, image_url: url }));
       show('تم رفع الصورة بنجاح');
     } catch {
@@ -123,9 +133,11 @@ export default function ItemsPage({ onOpenMovements }: { onOpenMovements?: (item
   };
 
   const handleFileUpload = async (file: File) => {
+    const previousUrl = form.file_url;
     setUploadingFile(true);
     try {
       const url = await uploadItemFile(file);
+      if (previousUrl && previousUrl !== url) queueRemovedAttachment(previousUrl);
       setForm((prev) => ({ ...prev, file_url: url, file_name: file.name }));
       show('تم رفع الملف بنجاح');
     } catch {
@@ -136,16 +148,12 @@ export default function ItemsPage({ onOpenMovements }: { onOpenMovements?: (item
   };
 
   const handleRemoveImage = () => {
-    if (form.image_url) {
-      deleteItemImage(form.image_url).catch(() => {});
-    }
+    queueRemovedAttachment(form.image_url);
     setForm((prev) => ({ ...prev, image_url: '' }));
   };
 
   const handleRemoveFile = () => {
-    if (form.file_url) {
-      deleteItemImage(form.file_url).catch(() => {});
-    }
+    queueRemovedAttachment(form.file_url);
     setForm((prev) => ({ ...prev, file_url: '', file_name: '' }));
   };
 
@@ -183,6 +191,11 @@ export default function ItemsPage({ onOpenMovements }: { onOpenMovements?: (item
         await logAudit('create', 'items', `إضافة الصنف ${form.name}`, user?.username, newItem.id);
         show('تم إضافة الصنف بنجاح');
       }
+      const stillUsed = new Set([payload.image_url, payload.file_url].filter(Boolean));
+      await Promise.all(removedAttachments
+        .filter((url) => !stillUsed.has(url))
+        .map((url) => deleteItemImage(url).catch(() => undefined)));
+      setRemovedAttachments([]);
       setModalOpen(false);
       await load();
     } catch (err: unknown) {
@@ -201,14 +214,10 @@ export default function ItemsPage({ onOpenMovements }: { onOpenMovements?: (item
   const handleDelete = async () => {
     if (!deleteTarget || !hasPermission('items', 'delete')) return;
     try {
-      if (deleteTarget.image_url) {
-        deleteItemImage(deleteTarget.image_url).catch(() => {});
-      }
-      if (deleteTarget.file_url) {
-        deleteItemImage(deleteTarget.file_url).catch(() => {});
-      }
       await deleteItem(deleteTarget.id);
       await logAudit('delete', 'items', `حذف الصنف ${deleteTarget.name}`, user?.username, deleteTarget.id);
+      const attachments = [deleteTarget.image_url, deleteTarget.file_url].filter((url): url is string => Boolean(url));
+      await Promise.all(attachments.map((url) => deleteItemImage(url).catch(() => undefined)));
       show('تم حذف الصنف بنجاح');
       setDeleteTarget(null);
       await load();
@@ -240,7 +249,7 @@ export default function ItemsPage({ onOpenMovements }: { onOpenMovements?: (item
           <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">إضافة وتعديل وحذف أصناف المستودع — الكود يُولّد تلقائياً</p>
         </div>
         <div className="flex items-center gap-2">
-          {hasPermission('items', 'print') && <button onClick={() => window.print()} className="flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-slate-700 border border-gray-200 dark:border-slate-600 text-gray-700 dark:text-slate-200 rounded-lg hover:bg-gray-50 dark:hover:bg-slate-600 transition-colors font-medium text-sm shadow-sm">
+          {hasPermission('items', 'print') && <button onClick={() => openPrintDialog()} className="flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-slate-700 border border-gray-200 dark:border-slate-600 text-gray-700 dark:text-slate-200 rounded-lg hover:bg-gray-50 dark:hover:bg-slate-600 transition-colors font-medium text-sm shadow-sm">
             <Printer className="w-4 h-4" />
             طباعة
           </button>}
@@ -379,13 +388,13 @@ export default function ItemsPage({ onOpenMovements }: { onOpenMovements?: (item
       {canViewStock && stockItem && <ItemStockModal item={stockItem} onClose={() => setStockItem(null)} />}
 
       {/* Add/Edit Modal */}
-      <Modal open={modalOpen && hasPermission('items', editingItem ? 'edit' : 'add')} onClose={() => setModalOpen(false)} title={editingItem ? 'تعديل صنف' : 'إضافة صنف جديد'}
+      <Modal open={modalOpen && hasPermission('items', editingItem ? 'edit' : 'add')} onClose={() => { setModalOpen(false); setRemovedAttachments([]); }} title={editingItem ? 'تعديل صنف' : 'إضافة صنف جديد'}
         footer={
           <>
             <button onClick={handleSave} disabled={saving} className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium text-sm disabled:opacity-50">
               {saving ? 'جاري الحفظ...' : 'حفظ'}
             </button>
-            <button onClick={() => setModalOpen(false)} className="px-4 py-2 bg-gray-100 dark:bg-slate-700 text-gray-700 dark:text-slate-200 rounded-lg hover:bg-gray-200 dark:hover:bg-slate-600 transition-colors font-medium text-sm">إلغاء</button>
+            <button onClick={() => { setModalOpen(false); setRemovedAttachments([]); }} className="px-4 py-2 bg-gray-100 dark:bg-slate-700 text-gray-700 dark:text-slate-200 rounded-lg hover:bg-gray-200 dark:hover:bg-slate-600 transition-colors font-medium text-sm">إلغاء</button>
           </>
         }
       >

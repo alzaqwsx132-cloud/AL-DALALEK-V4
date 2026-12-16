@@ -9,6 +9,7 @@ import type { AuditLogEntry } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { useToast } from '@/components/Toast';
 import PrintButton from '@/components/PrintButton';
+import { exportCsv } from '@/lib/csv';
 
 const actionLabels: Record<string, string> = {
   create: 'إنشاء',
@@ -36,26 +37,6 @@ const moduleLabels: Record<string, string> = {
 };
 
 const fieldClass = 'px-3 py-2 border border-gray-200 dark:border-slate-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-500/30 text-sm bg-white dark:bg-slate-700 dark:text-slate-100';
-
-function escapeCsvCell(value: string) {
-  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
-  return `"${safe.replace(/"/g, '""')}"`;
-}
-
-function buildCsv(rows: AuditLogEntry[]) {
-  const header = ['التاريخ والوقت (توقيت بغداد)', 'المستخدم', 'العملية', 'الوحدة', 'الوصف', 'المعرف', 'القيمة السابقة', 'القيمة الجديدة'];
-  const lines = rows.map((e) => [
-    formatAuditTime(e.created_at),
-    e.user_name ?? '',
-    actionLabels[e.action] ?? e.action,
-    moduleLabels[e.module] ?? e.module,
-    e.description ?? '',
-    e.record_id ?? '',
-    e.old_data ? JSON.stringify(e.old_data) : '',
-    e.new_data ? JSON.stringify(e.new_data) : '',
-  ].map(escapeCsvCell).join(','));
-  return [header.map(escapeCsvCell).join(','), ...lines].join('\r\n');
-}
 
 export default function AuditLogPage({ onOpenVoucher }: { onOpenVoucher?: (id: string) => void }) {
   const { show } = useToast();
@@ -130,19 +111,24 @@ export default function AuditLogPage({ onOpenVoucher }: { onOpenVoucher?: (id: s
     setDateTo('');
   };
 
-  const exportCsv = () => {
+  const handleExport = () => {
     if (!hasPermission('audit_log','export')) return;
     if (filtered.length === 0) {
       show('لا توجد سجلات للتصدير', 'error');
       return;
     }
-    const blob = new Blob(['\uFEFF' + buildCsv(filtered)], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `audit-log-${auditDayKey(new Date().toISOString())}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+    const headers = ['التاريخ والوقت (توقيت بغداد)', 'المستخدم', 'العملية', 'الوحدة', 'الوصف', 'المعرف', 'القيمة السابقة', 'القيمة الجديدة'];
+    const rows = filtered.map((e) => [
+      formatAuditTime(e.created_at),
+      e.user_name ?? '',
+      actionLabels[e.action] ?? e.action,
+      moduleLabels[e.module] ?? e.module,
+      e.description ?? '',
+      e.record_id ?? '',
+      e.old_data ? JSON.stringify(e.old_data) : '',
+      e.new_data ? JSON.stringify(e.new_data) : '',
+    ]);
+    exportCsv(`audit-log-${auditDayKey(new Date().toISOString())}.csv`, headers, rows);
   };
 
   return (
@@ -154,7 +140,7 @@ export default function AuditLogPage({ onOpenVoucher }: { onOpenVoucher?: (id: s
         </div>
         <div className="flex items-center gap-3">
           {hasPermission('audit_log','export') && <button
-            onClick={exportCsv}
+            onClick={handleExport}
             className="flex items-center gap-2 px-4 py-2.5 bg-slate-700 dark:bg-slate-600 text-white rounded-lg hover:bg-slate-800 dark:hover:bg-slate-500 transition-colors font-medium text-sm shadow-sm"
           >
             <Download className="w-4 h-4" />

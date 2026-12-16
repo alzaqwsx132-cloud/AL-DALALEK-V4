@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowDownToLine, Eye, FileSpreadsheet, Printer, RefreshCw, Search } from 'lucide-react';
+import { openPrintDialog } from '@/lib/printSettings';
 import { fetchDepartments, fetchItems, fetchWarehouses, describeDatabaseError } from '@/lib/database';
 import { exportCsv, fetchItemMovements } from '@/lib/itemMovements';
 import type { ItemMovement, MovementLocation } from '@/lib/itemMovements';
@@ -117,7 +118,7 @@ export default function ItemMovementsPage({ initialItemId = '', onOpenVoucher }:
       <div className="flex flex-wrap gap-2">
         <button onClick={() => void load()} disabled={loading} className="px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-600 text-gray-700 dark:text-slate-200 flex items-center gap-2"><RefreshCw size={16}/>{loading ? 'جارٍ التحديث' : 'تحديث'}</button>
         {hasPermission('item_movements','export') && <button onClick={handleExport} disabled={!loaded} className="px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-600 text-gray-700 dark:text-slate-200 flex items-center gap-2"><FileSpreadsheet size={16}/>Excel / CSV</button>}
-        {hasPermission('item_movements','print') && <button onClick={() => window.print()} className="px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-600 text-gray-700 dark:text-slate-200 flex items-center gap-2"><Printer size={16}/>طباعة / حفظ PDF</button>}
+        {hasPermission('item_movements','print') && <button onClick={() => openPrintDialog()} className="px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-600 text-gray-700 dark:text-slate-200 flex items-center gap-2"><Printer size={16}/>طباعة / حفظ PDF</button>}
       </div>
     </div>
     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 bg-white dark:bg-slate-800 p-4 rounded-xl border border-gray-200 dark:border-slate-700 print:hidden">
