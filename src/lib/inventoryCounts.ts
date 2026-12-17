@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import type { DablakFields } from './dablak';
 import { inventorySessionsEnabled } from './inventorySession';
 import { stocktakeRpc } from './stocktakeAccount';
 import { notifyStockChanged } from './stock';
@@ -6,6 +7,7 @@ export { validateCountQuantity } from './inventoryCountValidation';
 
 export type CountStatus = 'draft' | 'counting' | 'submitted' | 'approved' | 'closed' | 'cancelled';
 export type CountScope = 'full' | 'partial';
+export type InventoryCountDablakLine = { id: string; dablak_number: string; serial_from: string; serial_to: string; };
 export type InventoryCountLine = {
   id: string;
   count_id: string;
@@ -15,6 +17,7 @@ export type InventoryCountLine = {
   base_unit: string;
   notes: string | null;
   item: { id: string; name: string; code: string; unit: string } | null;
+  dablak_lines: InventoryCountDablakLine[];
 };
 export type InventoryCount = {
   id: string;
@@ -32,15 +35,23 @@ export type InventoryCount = {
 
 export async function getInventoryCounts(): Promise<InventoryCount[]> {
   if (!inventorySessionsEnabled) return stocktakeRpc<InventoryCount[]>('read_stocktake_counts');
-  const { data, error } = await supabase.from('inventory_counts').select(`
-    id, warehouse_id, scope, status, count_date, notes, created_at, approved_at,
-    warehouse:warehouses(name),
-    adjustment:vouchers!vouchers_inventory_count_id_fkey(id,voucher_number),
-    lines:inventory_count_lines(id, count_id, item_id, expected_quantity, counted_quantity, base_unit, notes,
-      item:items(id, name, code, unit))
-  `).order('created_at', { ascending: false }).limit(200);
-  if (error) throw error;
-  return (data ?? []) as unknown as InventoryCount[];
+  const rows: InventoryCount[] = [];
+  const pageSize = 200;
+  for (;;) {
+    const { data, error } = await supabase.from('inventory_counts').select(`
+      id, warehouse_id, scope, status, count_date, notes, created_at, approved_at,
+      warehouse:warehouses(name),
+      adjustment:vouchers!vouchers_inventory_count_id_fkey(id,voucher_number),
+      lines:inventory_count_lines(id, count_id, item_id, expected_quantity, counted_quantity, base_unit, notes,
+        item:items(id, name, code, unit),
+        dablak_lines:inventory_count_dablak_lines(id,dablak_number,serial_from,serial_to))
+    `).order('created_at', { ascending: false }).order('id', { ascending: false })
+      .range(rows.length, rows.length + pageSize - 1);
+    if (error) throw error;
+    const page = (data ?? []) as unknown as InventoryCount[];
+    rows.push(...page);
+    if (page.length < pageSize) return rows;
+  }
 }
 
 async function countOperation<T>(name: string, args: Record<string, unknown>): Promise<T> {
@@ -61,6 +72,31 @@ export async function saveInventoryCountLine(id: string, itemId: string, quantit
   await countOperation<void>('save_inventory_count_line', {
     p_count_id: id, p_item_id: itemId, p_quantity: quantity, p_notes: notes || null,
   });
+}
+export async function saveInventoryCountDablak(countId: string, itemId: string, dablakNumber: string, serialFrom: string, serialTo: string): Promise<string> {
+  return countOperation<string>('save_inventory_count_dablak', { p_count_id: countId, p_item_id: itemId, p_dablak_number: dablakNumber, p_serial_from: serialFrom, p_serial_to: serialTo });
+}
+export async function deleteInventoryCountDablak(id: string): Promise<void> {
+  await countOperation<void>('delete_inventory_count_dablak', { p_id: id });
+}
+export async function saveInventoryCountDablakBatch(
+  countId: string,
+  itemId: string,
+  bundles: DablakFields[],
+): Promise<InventoryCountDablakLine[]> {
+  const data = await countOperation<InventoryCountDablakLine[]>('save_inventory_count_dablak_batch', {
+    p_count_id: countId,
+    p_item_id: itemId,
+    p_rows: bundles.map(bundle => ({
+      dablak_number: bundle.dablakNumber,
+      serial_from: bundle.serialFrom,
+      serial_to: bundle.serialTo,
+    })),
+  });
+  if (!Array.isArray(data) || data.length !== bundles.length) {
+    throw new Error('لم يرجع النظام جميع أرقام الدبالك التي تم حفظها.');
+  }
+  return data;
 }
 export async function submitInventoryCount(id: string): Promise<void> {
   await countOperation<void>('submit_inventory_count', { p_count_id: id });

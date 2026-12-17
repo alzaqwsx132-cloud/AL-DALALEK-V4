@@ -105,16 +105,56 @@ body {
   }
 }
 
-/* Print styles - ensure full page content prints */
+/* Shared A4 print layout with a user-selectable orientation, readable text,
+   repeated Baghdad timestamp header and a page-number footer. The header and
+   footer live in @page margin boxes, so the browser repeats them inside the
+   page margins and they can never clip or overlap report content. */
 @media print {
   @page {
-    size: A4;
-    margin: 0.5cm;
+    /* Reserve clear bands for the repeated header and footer margin boxes. */
+    margin: 22mm 10mm 15mm;
+
+    @top-left {
+      font-family: Arial, Tahoma, sans-serif;
+      font-size: 9pt;
+      color: #454545;
+      text-align: left;
+      vertical-align: bottom;
+      padding: 0 0 4mm;
+      border-bottom: 1px solid #a7a7a7;
+    }
+
+    @top-right {
+      font-family: Arial, Tahoma, sans-serif;
+      font-size: 11pt;
+      font-weight: 700;
+      color: #315c49;
+      text-align: right;
+      vertical-align: bottom;
+      padding: 0 0 4mm;
+      border-bottom: 1px solid #a7a7a7;
+    }
+
+    @bottom-center {
+      content: "صفحة " counter(page) " من " counter(pages);
+      font-family: Arial, Tahoma, sans-serif;
+      font-size: 9pt;
+      color: #454545;
+    }
+
+    @bottom-left {
+      content: "AL-DALALEK";
+      font-family: Arial, Tahoma, sans-serif;
+      font-size: 8pt;
+      color: #454545;
+    }
   }
+
+
   html, body, #root {
     background: white !important;
     color: black !important;
-    font-size: 10px;
+    font-size: var(--dalalek-print-font-size, 16px) !important;
   }
   body {
     overflow: visible !important;
@@ -132,11 +172,12 @@ body {
   /* Keep reports compact enough to avoid an almost-empty final page. */
   table {
     width: 100% !important;
-    font-size: 8px !important;
+    font-size: calc(var(--dalalek-print-font-size, 16px) - 1px) !important;
   }
   th, td {
-    padding: 3px 5px !important;
-    line-height: 1.25 !important;
+    font-size: inherit !important;
+    padding: 5px 7px !important;
+    line-height: 1.35 !important;
   }
   h1, h2, h3, p {
     line-height: 1.25 !important;
@@ -172,10 +213,6 @@ body {
   }
   .dark [class*="dark:border-"] {
     border-color: #d1d5db !important;
-  }
-  .print-table {
-    zoom: 0.8;
-    width: 125% !important;
   }
   .print-table tbody tr {
     break-inside: avoid;
@@ -252,15 +289,11 @@ body {
   .dark .divide-slate-700 > * + * {
     border-color: #d1d5db !important;
   }
-  /* Force a light, compact print layout even when the screen is dark. */
-  html.dark * {
-    background-color: white !important;
-    color: #111827 !important;
-    border-color: #d1d5db !important;
-  }
-  html.dark .print-table {
-    zoom: 0.8;
-    width: 125% !important;
+}
+/* Table rows hidden by client-side pagination on screen must still print. */
+@media screen {
+  .page-offscreen-row {
+    display: none;
   }
 }
 /* V3 voucher design: scoped to voucher dialogs, leaves all other pages unchanged. */

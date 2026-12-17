@@ -19,12 +19,14 @@ import ItemMovementsPage from '@/pages/ItemMovementsPage';
 import AdvancedInventoryPage from '@/pages/AdvancedInventoryPage';
 import VoucherNumberingPage from '@/pages/VoucherNumberingPage';
 import VoucherDetailModal from '@/components/VoucherDetailModal';
+import PrintPageChrome from '@/components/PrintPageChrome';
 import VoucherFormModal from '@/components/VoucherFormModal';
 import { useToast } from '@/components/Toast';
 import { describeDatabaseError, fetchItems, fetchWarehouses, fetchDepartments } from '@/lib/database';
 import { fetchVoucherById } from '@/lib/vouchers';
 import { inventorySessionsEnabled } from '@/lib/inventorySession';
-import type { Voucher, Item, Warehouse as WarehouseRow, Department, PermissionModule, TransactionType } from '@/lib/supabase';
+import { transactionTypes } from '@/lib/voucherTypes';
+import type { Voucher, Item, Warehouse as WarehouseRow, Department, PermissionModule } from '@/lib/supabase';
 
 type Page = 'dashboard' | 'items' | 'warehouses' | 'departments' | 'transactions' | 'balances' | 'dept-statement' | 'users' | 'audit-log' | 'item-movements' | 'inventory-count' | 'voucher-numbering';
 
@@ -107,7 +109,6 @@ function AppContent() {
 
   const canSeeDashboardAlerts = !!user && !loading && hasPermission('dashboard', 'view') && hasPermission('items','view') && hasPermission('balances', 'view') && hasPermission('warehouses', 'view');
 
-  const transactionTypes: TransactionType[] = ['receipt', 'issue', 'return', 'transfer_wh', 'transfer_dept'];
   const canViewTransactions = transactionTypes.some(type => hasTransactionTypePermission(type, 'view'));
   const isAllowedNav = (item: (typeof navItems)[number]) => (
     item.key === 'transactions' ? canViewTransactions
@@ -319,6 +320,7 @@ function AppContent() {
       </div>
       {openedVoucher && canOpenVoucher(openedVoucher) && <VoucherDetailModal voucher={openedVoucher} onClose={() => setOpenedVoucher(null)} onChanged={onVoucherChanged} onEdit={beginEdit} />}
       {editingVoucher && canEditVoucher(editingVoucher.voucher) && <VoucherFormModal {...editingVoucher} onClose={() => setEditingVoucher(null)} onSaved={onVoucherChanged} />}
+      <PrintPageChrome />
     </div>
   );
 }

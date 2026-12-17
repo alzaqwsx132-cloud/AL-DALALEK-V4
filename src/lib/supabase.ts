@@ -25,6 +25,7 @@ export type Warehouse = {
   name: string;
   code: string;
   location: string | null;
+  dablak_final_storage?: boolean;
   created_at: string;
 };
 
@@ -66,6 +67,7 @@ export type DepartmentStatement = {
   date: string;
   notes: string | null;
   balance_after: number;
+  direction?: 'in' | 'out';
 };
 
 export type LowStockAlert = {

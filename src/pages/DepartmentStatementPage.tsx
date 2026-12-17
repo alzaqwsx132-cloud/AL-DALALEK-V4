@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, Printer, TrendingUp, TrendingDown } from 'lucide-react';
+import { openPrintDialog } from '@/lib/printSettings';
 import { fetchDepartmentStatement, fetchDepartments } from '@/lib/database';
 import type { DepartmentStatement, Department, TransactionType } from '@/lib/supabase';
 import { transactionTypes, voucherTypeConfig } from '@/lib/voucherTypes';
@@ -69,7 +70,9 @@ export default function DepartmentStatementPage({
 
   const totalIssued = statements.filter((s) => s.transaction_type === 'issue').reduce((sum, s) => sum + s.quantity, 0);
   const totalReturned = statements.filter((s) => s.transaction_type === 'return').reduce((sum, s) => sum + s.quantity, 0);
-  const netBalance = totalIssued - totalReturned;
+  const transferIn = statements.filter((s) => s.transaction_type === 'transfer_dept' && s.direction === 'in').reduce((sum, s) => sum + s.quantity, 0);
+  const transferOut = statements.filter((s) => s.transaction_type === 'transfer_dept' && s.direction === 'out').reduce((sum, s) => sum + s.quantity, 0);
+  const netBalance = totalIssued - totalReturned + transferIn - transferOut;
 
   return (
     <div className="space-y-6">
@@ -95,7 +98,7 @@ export default function DepartmentStatementPage({
             ))}
           </select>
           {hasPermission('departments','print') && <button
-            onClick={() => window.print()}
+            onClick={() => openPrintDialog()}
             className="flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-slate-700 border border-gray-200 dark:border-slate-600 text-gray-700 dark:text-slate-200 rounded-lg hover:bg-gray-50 dark:hover:bg-slate-600 transition-colors font-medium text-sm shadow-sm"
           >
             <Printer className="w-4 h-4" />

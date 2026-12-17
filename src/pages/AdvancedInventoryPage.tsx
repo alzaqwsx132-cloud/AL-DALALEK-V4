@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { ClipboardCheck, FileSpreadsheet, Printer, RefreshCw, Search, ShieldCheck } from 'lucide-react';
+import { openPrintDialog } from '@/lib/printSettings';
 import { fetchItems, fetchWarehouses } from '@/lib/database';
 import { useAuth } from '@/lib/auth';
 import { useToast } from '@/components/Toast';
 import { exportCsv } from '@/lib/itemMovements';
+import InventoryCountDablakPanel from '@/components/InventoryCountDablakPanel';
 
 import {
   approveInventoryCount, cancelInventoryCount, closeInventoryCount, createInventoryCount, getInventoryCounts,
@@ -158,7 +160,7 @@ export default function AdvancedInventoryPage({ onOpenVoucher }: { onOpenVoucher
       <div className="flex gap-2 flex-wrap">
         <button onClick={() => void load()} disabled={loading || busy} className="px-3 py-2 rounded-lg bg-white dark:bg-slate-700 text-gray-700 dark:text-slate-200 border border-gray-200 dark:border-slate-600 flex items-center gap-2"><RefreshCw size={16}/>تحديث</button>
         <button onClick={download} disabled={!selected || !hasPermission('inventory_counts','export')} className="px-3 py-2 rounded-lg bg-white dark:bg-slate-700 text-gray-700 dark:text-slate-200 border border-gray-200 dark:border-slate-600 flex items-center gap-2"><FileSpreadsheet size={16}/>Excel / CSV</button>
-        <button onClick={() => window.print()} disabled={!selected || !hasPermission('inventory_counts','print')} className="px-3 py-2 rounded-lg bg-white dark:bg-slate-700 text-gray-700 dark:text-slate-200 border border-gray-200 dark:border-slate-600 flex items-center gap-2"><Printer size={16}/>طباعة / حفظ PDF</button>
+        <button onClick={() => openPrintDialog()} disabled={!selected || !hasPermission('inventory_counts','print')} className="px-3 py-2 rounded-lg bg-white dark:bg-slate-700 text-gray-700 dark:text-slate-200 border border-gray-200 dark:border-slate-600 flex items-center gap-2"><Printer size={16}/>طباعة / حفظ PDF</button>
       </div>
     </div>
     <div className="p-3 rounded-lg border border-amber-200 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200 text-sm flex items-start gap-2">
@@ -234,14 +236,14 @@ export default function AdvancedInventoryPage({ onOpenVoucher }: { onOpenVoucher
         <tbody className="divide-y divide-gray-100 dark:divide-slate-700">{sortedLines.map(l=>{
           const actual = l.counted_quantity === null ? null : Number(l.counted_quantity);
           const diff = actual === null ? null : actual-Number(l.expected_quantity);
-          return <tr key={l.id} className="text-gray-800 dark:text-slate-200">
+          return <Fragment key={l.id}><tr className="text-gray-800 dark:text-slate-200">
             <td className="p-3 font-semibold">{l.item?.name ?? '—'} <p className="text-xs text-gray-500 dark:text-slate-400">{l.item?.code}</p></td>
             <td className="p-3">{l.base_unit ?? l.item?.unit}</td><td className="p-3 tabular-nums">{fmt(Number(l.expected_quantity))}</td>
             <td className="p-3"><input aria-label={`الكمية الفعلية ${l.item?.name}`} disabled={!canCount||!canEdit} type="number" inputMode="numeric" min={0} step={1} className={`${inputClass} max-w-28 print:hidden`} value={drafts[l.item_id]??''} onChange={e=>setDrafts(prev=>({...prev,[l.item_id]:e.target.value}))}/><span className="hidden print:inline">{actual===null?'—':fmt(actual)}</span></td>
             <td className={`p-3 tabular-nums font-bold ${diff===null?'text-gray-500':diff===0?'text-emerald-600 dark:text-emerald-300':'text-amber-700 dark:text-amber-300'}`}>{diff===null?'—':diff>0?`+${fmt(diff)}`:fmt(diff)}</td>
             <td className="p-3"><input aria-label={`ملاحظات ${l.item?.name}`} disabled={!canCount||!canEdit} className={`${inputClass} print:hidden`} value={lineNotes[l.item_id]??''} onChange={e=>setLineNotes(prev=>({...prev,[l.item_id]:e.target.value}))}/><span className="hidden print:inline">{l.notes??'—'}</span></td>
             <td className="p-3 print:hidden">{canCount && canEdit ? <button disabled={busy} onClick={() => void saveLine(l)} className="px-3 py-1.5 rounded-lg bg-slate-700 text-white text-xs disabled:opacity-40">حفظ العد</button>:'—'}</td>
-          </tr>;
+          </tr><tr className="bg-slate-50/70 dark:bg-slate-900/40"><td colSpan={7} className="px-3 pb-3"><InventoryCountDablakPanel countId={selected.id} itemId={l.item_id} rows={l.dablak_lines ?? []} canEdit={canEdit} canCount={!!canCount} onRowsChange={rows=>setCounts(current=>current.map(count=>count.id===selected.id?{...count,lines:count.lines.map(line=>line.id===l.id?{...line,dablak_lines:rows}:line)}:count))}/></td></tr></Fragment>;
         })}</tbody>
       </table></div>
     </div>}

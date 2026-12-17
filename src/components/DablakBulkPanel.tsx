@@ -51,27 +51,41 @@ export default function DablakBulkPanel({ items, title, routeLabel, resolveMovem
   const pending = useRef<AbortController | null>(null);
   useEffect(() => () => pending.current?.abort(), []);
   const replaceCount = replacementCount?.(itemId) ?? 0;
-  const reset=()=>{setBundles([]);setError('');};
+  const reset=()=>{
+    pending.current?.abort();
+    pending.current = null;
+    setLoading(false);
+    setBundles([]);
+    setError('');
+  };
   const fail=(error:unknown)=>setError(error instanceof Error?error.message:'تعذرت قراءة البيانات.');
   const previewRanges=async()=>{
     reset();
+    if (!itemId) { fail(new Error('اختر المادة أولًا.')); return; }
+    if (!resolveMovement) {
+      try {
+        if (!continuous) throw new Error('أكد أن أرقام الأوراق المطبوعة متواصلة بين الدبالك حسب ترتيب النطاقات.');
+        const generated = generateDablak(ranges, paper, count);
+        requireBulkDablakQuantity(generated.length);
+        setBundles(generated);
+      } catch (error) { fail(error); }
+      return;
+    }
+    const request = new AbortController();
+    pending.current = request;
+    setLoading(true);
     try {
-      if (!itemId) throw new Error('اختر المادة أولًا.');
-      if (resolveMovement) {
-        const numbers = expandDablakSelection(ranges);
-        const request = new AbortController();
-        pending.current = request;
-        setLoading(true);
-        const found = await resolveMovement(itemId, numbers, request.signal);
-        if (!request.signal.aborted) setBundles(found);
-        return;
+      const numbers = expandDablakSelection(ranges);
+      const found = await resolveMovement(itemId, numbers, request.signal);
+      if (pending.current === request) setBundles(found);
+    } catch (error) {
+      if (pending.current === request) fail(error);
+    } finally {
+      if (pending.current === request) {
+        pending.current = null;
+        setLoading(false);
       }
-      if (!continuous) throw new Error('أكد أن أرقام الأوراق المطبوعة متواصلة بين الدبالك حسب ترتيب النطاقات.');
-      const generated = generateDablak(ranges, paper, count);
-      requireBulkDablakQuantity(generated.length);
-      setBundles(generated);
-    } catch (error) { if (!pending.current?.signal.aborted) fail(error); }
-    finally { if (!pending.current?.signal.aborted) setLoading(false); }
+    }
   };
   const importFile=async(file:File|undefined)=>{
     reset();
