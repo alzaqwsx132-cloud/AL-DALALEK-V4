@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import type { Item } from '@/lib/supabase';
 import { dablakFields, type DablakFields } from '@/lib/dablak';
-import { expandDablakSelection, generateDablak, requireBulkDablakQuantity, type DablakRange } from '@/lib/dablakBulk';
+import { expandDablakSelection, generateDablak, requireBulkDablakQuantity, validateDablakBatch, type DablakRange } from '@/lib/dablakBulk';
 import { importDablakExcel } from '@/lib/dablakExcel';
 
 const field = 'voucher-v3-input w-full rounded-lg border border-blue-200 bg-white p-2 text-sm dark:border-slate-600 dark:bg-slate-800';
@@ -29,7 +29,7 @@ export function DablakPreview({ bundles }: {bundles: DablakFields[]}) {
   </div>;
 }
 
-export default function DablakBulkPanel({ items, title, routeLabel, resolveMovement, onAdd, replacementCount, onReplace, onClose }: {
+export default function DablakBulkPanel({ items, title, routeLabel, resolveMovement, onAdd, replacementCount, onReplace, onClose, numbering, onItemChange }: {
   items: Item[];
   title: string;
   routeLabel: string;
@@ -38,9 +38,11 @@ export default function DablakBulkPanel({ items, title, routeLabel, resolveMovem
   replacementCount?: (itemId: string) => number;
   onReplace?: (itemId: string, bundles: DablakFields[]) => void;
   onClose: () => void;
+  numbering?: boolean;
+  onItemChange?: (itemId: string) => void;
 }) {
   const [itemId,setItemId]=useState('');
-  const [ranges,setRanges]=useState<DablakRange[]>([{first:'',last:''}]);
+  const [ranges,setRanges]=useState<(DablakRange & {paper?:string;count?:string})[]>([{first:'',last:''}]);
   const [paper,setPaper]=useState('');
   const [count,setCount]=useState('');
   const [continuous,setContinuous]=useState(false);
@@ -66,6 +68,12 @@ export default function DablakBulkPanel({ items, title, routeLabel, resolveMovem
         if (!request.signal.aborted) setBundles(found);
         return;
       }
+      if (numbering) {
+        const all = ranges.flatMap(r => generateDablak([{first:r.first,last:r.last.trim()||r.first}], r.paper ?? '', r.count ?? '50'));
+        validateDablakBatch(all);
+        setBundles(all);
+        return;
+      }
       if (!continuous) throw new Error('أكد أن أرقام الأوراق المطبوعة متواصلة بين الدبالك حسب ترتيب النطاقات.');
       const generated = generateDablak(ranges, paper, count);
       requireBulkDablakQuantity(generated.length);
@@ -79,7 +87,7 @@ export default function DablakBulkPanel({ items, title, routeLabel, resolveMovem
     setLoading(true);
     try {
       const imported = await importDablakExcel(file);
-      requireBulkDablakQuantity(imported.length);
+      if (!numbering) requireBulkDablakQuantity(imported.length);
       setBundles(imported);
     }
     catch (error) { fail(error); }
@@ -92,10 +100,10 @@ export default function DablakBulkPanel({ items, title, routeLabel, resolveMovem
       <button className={button} type="button" onClick={onClose}>إغلاق</button>
     </div>
     <div className="grid gap-3 sm:grid-cols-2">
-      <label>المادة<select className={field} value={itemId} disabled={loading} onChange={event=>{setItemId(event.target.value);if (resolveMovement) reset();}}>
+      <label>المادة<select className={field} value={itemId} disabled={loading} onChange={event=>{setItemId(event.target.value);onItemChange?.(event.target.value);if (resolveMovement) reset();}}>
         <option value="">اختر المادة</option>{items.map(item=><option key={item.id} value={item.id}>{item.name} — {item.code}</option>)}
       </select></label>
-      <p><strong>{routeLabel}</strong><span className="block text-xs">الدفعة تبدأ من 2 ق.</span></p>
+      <p><strong>{routeLabel}</strong><span className="block text-xs">{numbering ? 'لا يتغير الرصيد.' : 'الدفعة تبدأ من 2 ق.'}</span></p>
     </div>
     {!resolveMovement && <div className="flex flex-wrap gap-2" aria-label="طريقة إدخال الدفعة">
       <button className={button} type="button" disabled={loading} aria-pressed={mode==='ranges'} onClick={()=>{setMode('ranges');reset();}}>نطاقات متتالية</button>
@@ -108,9 +116,11 @@ export default function DablakBulkPanel({ items, title, routeLabel, resolveMovem
           onChange={event=>{setRanges(current=>current.map((row,i)=>i===index?{...row,[key]:event.target.value}:row));reset();}}/></label>)}
         <button className={button} type="button" aria-label={`حذف النطاق ${index+1}`} disabled={loading || ranges.length===1}
           onClick={()=>{setRanges(current=>current.filter((_,i)=>i!==index));reset();}}><Trash2 size={16}/></button>
+        {numbering && ([['paper','أول رقم ورقة'],['count','عدد الأرقام في كل دبلك']] as const).map(([key,label])=><label key={key}>{label}<input className={field} dir="ltr" inputMode="numeric" value={range[key] ?? (key==='count'?'50':'')} disabled={loading}
+          onChange={event=>{setRanges(current=>current.map((row,i)=>i===index?{...row,[key]:event.target.value}:row));reset();}}/></label>)}
       </div>)}
       <button className={button} type="button" disabled={loading} onClick={()=>{setRanges(current=>[...current,{first:'',last:''}]);reset();}}><Plus size={15} className="inline"/> إضافة نطاق</button>
-      {!resolveMovement && <>
+      {!resolveMovement && !numbering && <>
       <div className="grid gap-3 sm:grid-cols-2">
         <label>أول رقم ورقة<input className={field} dir="ltr" inputMode="numeric" value={paper} onChange={event=>{setPaper(event.target.value);reset();}}/></label>
         <label>عدد الأرقام في كل دبلك<input className={field} dir="ltr" inputMode="numeric" value={count} onChange={event=>{setCount(event.target.value);reset();}}/></label>
@@ -125,7 +135,7 @@ export default function DablakBulkPanel({ items, title, routeLabel, resolveMovem
     {error && <p role="alert" className="text-red-700 dark:text-red-300">{error}</p>}
     <DablakPreview bundles={bundles}/>
     {bundles.length > 0 && <div className="flex flex-wrap items-center gap-2">
-      <button className={button} type="button" disabled={!itemId || loading} onClick={()=>onAdd(itemId,bundles)}>إضافة الدفعة إلى السند</button>
+      <button className={button} type="button" disabled={!itemId || loading} onClick={()=>onAdd(itemId,bundles)}>{numbering ? 'حفظ الترقيم' : 'إضافة الدفعة إلى السند'}</button>
       {onReplace && replaceCount > 0 && <button className={button} type="button" disabled={loading} onClick={() => onReplace(itemId, bundles)}>
         استبدال أسطر المادة في هذا المسار بالدفعة ({replaceCount})
       </button>}
