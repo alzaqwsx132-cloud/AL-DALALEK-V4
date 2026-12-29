@@ -5,6 +5,7 @@ import type { Warehouse as WarehouseType } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { useToast } from '@/components/Toast';
 import Modal from '@/components/Modal';
+import DablakNumberingPanel from '@/components/DablakNumberingPanel';
 import ConfirmDialog from '@/components/ConfirmDialog';
 
 type FormData = { name: string; code: string; location: string };
@@ -20,6 +21,7 @@ export default function WarehousesPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
+  const [numberingOpen, setNumberingOpen] = useState(false);
   const [editing, setEditing] = useState<WarehouseType | null>(null);
   const [form, setForm] = useState<FormData>(emptyForm);
   const [saving, setSaving] = useState(false);
@@ -100,9 +102,11 @@ export default function WarehousesPage() {
 
   return (
     <div className="space-y-6">
+      {numberingOpen && <DablakNumberingPanel warehouses={warehouses} onClose={() => setNumberingOpen(false)} />}
       <div className="flex items-center justify-between flex-wrap gap-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-800 dark:text-slate-100">إدارة المستودعات</h1>
+          <button type="button" className="mt-2 rounded-lg border border-blue-300 px-3 py-2 text-sm font-bold text-blue-800 dark:border-slate-600 dark:text-blue-200" onClick={() => setNumberingOpen(!numberingOpen)}>ترقيم الدبالك الموجودة</button>
           <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">إضافة وتعديل وحذف المستودعات — الكود يُولّد تلقائياً</p>
         </div>
         {canAdd && <button onClick={openAdd} className="flex items-center gap-2 px-4 py-2.5 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors font-medium text-sm shadow-sm">
