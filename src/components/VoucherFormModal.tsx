@@ -312,7 +312,19 @@ export default function VoucherFormModal({ items, warehouses, departments, onClo
     const kept = voucher.status === 'approved' ? recordedBundleAtRoute(voucher, itemId, batchRoute) : new Map<string, DablakFields>();
     const changed = numbers.filter(number => !kept.has(dablakNumberKey(number)));
     const history = await fetchDablakHistoryForBatch(itemId, changed, viewTypes ? viewTypes.split(',') as TransactionType[] : [], signal);
-    return resolveDablakBatchFromHistory(numbers, history, batchRoute.from, voucher.id, kept);
+    try {
+      return resolveDablakBatchFromHistory(numbers, history, batchRoute.from, voucher.id, kept);
+    } catch (missing) {
+      if (!changed.length) throw missing;
+      // Numbers registered without a receipt voucher: resolve the new ones in the database.
+      const found = new Map((await fetchDablakForMovement(form.transaction_type, itemId, source, destination, changed))
+        .map(row => [dablakNumberKey(row.dablakNumber), row]));
+      return numbers.map(number => {
+        const row = kept.get(dablakNumberKey(number)) ?? found.get(dablakNumberKey(number));
+        if (!row) throw missing;
+        return row;
+      });
+    }
   };
   const currentType = form.transaction_type;
   const requiresWarehouse = currentType !== 'transfer_dept';
@@ -430,7 +442,8 @@ export default function VoucherFormModal({ items, warehouses, departments, onClo
                   {key === 'dablakNumber' && waitingForSerial && <DablakNumberLookup
                     key={JSON.stringify([line.dablakNumber, line.item_id, sourceKey, viewTypes])}
                     rowId={line.rowId} number={line.dablakNumber} source={sourceKey} itemId={line.item_id}
-                    voucherId={voucher?.id} viewTypes={viewTypes} onResolved={onSerialResolved}/>}
+                    voucherId={voucher?.id} viewTypes={viewTypes}
+                    type={currentType} destination={dablakRoute(currentType, lineLocations).to} onResolved={onSerialResolved}/>}
                 </td>)}
                 <td className="p-2"><input value={line.notes} onChange={(e) => updateLine(index, { notes: e.target.value })} placeholder="ملاحظات المادة" className={inputClass}/></td>
                 <td className="p-2">
