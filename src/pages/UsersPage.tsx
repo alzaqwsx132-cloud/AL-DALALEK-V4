@@ -113,6 +113,11 @@ export default function UsersPage() {
       show('الرجاء إدخال كلمة المرور', 'error');
       return;
     }
+    if (editing && editing.role === 'admin' && editing.is_active && form.role !== 'admin'
+      && users.filter((u) => u.id !== editing.id && u.role === 'admin' && u.is_active).length === 0) {
+      show('لا يمكن إزالة دور آخر مدير نشط', 'error');
+      return;
+    }
     setSaving(true);
     try {
       if (editing) {
@@ -141,6 +146,12 @@ export default function UsersPage() {
       setDeleteTarget(null);
       return;
     }
+    if (deleteTarget.role === 'admin' && deleteTarget.is_active
+      && users.filter((u) => u.id !== deleteTarget.id && u.role === 'admin' && u.is_active).length === 0) {
+      show('لا يمكن حذف آخر مدير نشط', 'error');
+      setDeleteTarget(null);
+      return;
+    }
     try {
       await deleteUser(actorId, deleteTarget.id);
       await logAudit('delete', 'users', `حذف المستخدم ${deleteTarget.username}`, currentUser?.username, deleteTarget.id);
@@ -154,6 +165,15 @@ export default function UsersPage() {
 
   const handleToggleActive = async (u: AppUser) => {
     if (!isAdmin) return;
+    if (u.id === currentUser?.id) {
+      show('لا يمكنك تعطيل حسابك الحالي', 'error');
+      return;
+    }
+    if (u.is_active && u.role === 'admin'
+      && users.filter((x) => x.id !== u.id && x.role === 'admin' && x.is_active).length === 0) {
+      show('لا يمكن تعطيل آخر مدير نشط', 'error');
+      return;
+    }
     try {
       await updateUser(actorId, u.id, { is_active: !u.is_active });
       await logAudit(u.is_active ? 'deactivate' : 'activate', 'users', `${u.is_active ? 'تعطيل' : 'تفعيل'} المستخدم ${u.username}`, currentUser?.username, u.id);
@@ -289,7 +309,7 @@ export default function UsersPage() {
                       {u.role !== 'admin' && <button onClick={() => openPerms(u)} className="p-1.5 text-gray-500 dark:text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 rounded-lg transition-colors" title="الصلاحيات">
                         <Lock className="w-4 h-4" />
                       </button>}
-                      <button onClick={() => handleToggleActive(u)} className="p-1.5 text-gray-500 dark:text-slate-400 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-900/20 rounded-lg transition-colors dark:hover:text-amber-300" title={u.is_active ? 'تعطيل' : 'تفعيل'}>
+                      <button onClick={() => handleToggleActive(u)} disabled={u.id === currentUser?.id} className="p-1.5 text-gray-500 dark:text-slate-400 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-900/20 rounded-lg transition-colors dark:hover:text-amber-300 disabled:opacity-30 disabled:cursor-not-allowed" title={u.id === currentUser?.id ? 'لا يمكن تعطيل حسابك الحالي' : u.is_active ? 'تعطيل' : 'تفعيل'}>
                         <Power className="w-4 h-4" />
                       </button>
                       {u.id !== currentUser?.id && (

@@ -62,9 +62,9 @@ async function fetchVoucherLines(headers: VoucherHeader[]): Promise<Voucher[]> {
 
   const itemIds = [...new Set(raw.map(line => line.item_id))];
   const items = new Map<string, ItemSummary>();
-  for (let start = 0; start < itemIds.length; start += 25) {
+  for (let start = 0; start < itemIds.length; start += 50) {
     const { data, error } = await supabase.from('items').select('id,name,code,unit')
-      .in('id', itemIds.slice(start, start + 25));
+      .in('id', itemIds.slice(start, start + 50));
     if (error) throw error;
     for (const item of (data ?? []) as unknown as ItemSummary[]) items.set(item.id, item);
   }

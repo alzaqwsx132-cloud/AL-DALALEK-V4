@@ -2,7 +2,7 @@ import { readDablakNotes } from './dablak';
 import { getStocktakeToken, stocktakeRpc } from './stocktakeAccount';
 import { supabase } from './supabase';
 import { inventorySessionsEnabled } from './inventorySession';
-import type { Warehouse, Department, Item, Transaction, TransactionType, DepartmentStatement, AppUser, UserPermission, PermissionModule, AuditLogEntry, TransactionTypePermission } from './supabase';
+import type { Warehouse, Department, Item, Transaction, TransactionType, DepartmentStatement, AppUser, UserPermission, AuditLogEntry, TransactionTypePermission } from './supabase';
 
 export function describeDatabaseError(error: unknown): string {
   console.error('Database operation failed:', error);
@@ -240,47 +240,78 @@ export async function deleteItemImage(url: string): Promise<void> {
 
 export async function fetchDepartmentStatement(departmentId: string, types: TransactionType[]): Promise<DepartmentStatement[]> {
   if (!types.length) return [];
-  const { data, error } = await supabase
-    .from('transactions')
-    .select(`
-      id,
-      transaction_number,
-      transaction_type,
-      item_id,
-      warehouse_id,
-      quantity,
-      date,
-      notes,
-      items:transactions_item_id_fkey(name, code, unit),
-      warehouses:transactions_warehouse_id_fkey(name, code)
-    `)
-    .eq('department_id', departmentId)
-    .in('transaction_type', types)
-    .eq('status', 'approved')
-    .order('date', { ascending: true });
-  if (error) throw error;
-
-  const rows = (data ?? []) as unknown as {
+  type RawStatementRow = {
     id: string;
     transaction_number: string;
     transaction_type: TransactionType;
     item_id: string;
-    warehouse_id: string;
+    department_id: string | null;
+    to_department_id: string | null;
+    warehouse_id: string | null;
     quantity: number;
     date: string;
     notes: string | null;
-    items: { name: string; code: string; unit: string };
-    warehouses: { name: string };
-  }[];
+    items: { name: string; code: string; unit: string } | null;
+    warehouses: { name: string } | null;
+  };
+  const rows: RawStatementRow[] = [];
+  let size = 250;
+  for (;;) {
+    const { data, error } = await supabase
+      .from('transactions')
+      .select(`
+        id,
+        transaction_number,
+        transaction_type,
+        item_id,
+        department_id,
+        to_department_id,
+        warehouse_id,
+        quantity,
+        date,
+        notes,
+        items:transactions_item_id_fkey(name, code, unit),
+        warehouses:transactions_warehouse_id_fkey(name, code)
+      `)
+      .or(`department_id.eq.${departmentId},to_department_id.eq.${departmentId}`)
+      .in('transaction_type', types)
+      .eq('status', 'approved')
+      .order('date', { ascending: true })
+      .order('created_at', { ascending: true })
+      .order('id', { ascending: true })
+      .range(rows.length, rows.length + size - 1);
+    if (error) {
+      if ((error.code === '57014' || /statement timeout|timed out/i.test(error.message ?? '')) && size > 10) {
+        size = Math.max(10, Math.floor(size / 2));
+        continue;
+      }
+      throw error;
+    }
+    const page = (data ?? []) as unknown as RawStatementRow[];
+    rows.push(...page);
+    if (page.length < size) break;
+  }
 
   const balanceByItem = new Map<string, number>();
   const statements: DepartmentStatement[] = [];
 
   for (const r of rows) {
-    const currentBal = balanceByItem.get(r.item_id) ?? 0;
+    const quantity = Number(r.quantity);
+    const isSource = r.department_id === departmentId;
+    const isDestination = r.to_department_id === departmentId;
     let delta = 0;
-    if (r.transaction_type === 'issue') delta = Number(r.quantity);
-    else if (r.transaction_type === 'return') delta = -Number(r.quantity);
+    let direction: 'in' | 'out' | undefined;
+    if (r.transaction_type === 'issue') {
+      delta = quantity;
+      direction = 'in';
+    } else if (r.transaction_type === 'return') {
+      delta = -quantity;
+      direction = 'out';
+    } else if (r.transaction_type === 'transfer_dept') {
+      if (isSource && !isDestination) { delta = -quantity; direction = 'out'; }
+      else if (isDestination && !isSource) { delta = quantity; direction = 'in'; }
+    }
+    const currentBal = balanceByItem.get(r.item_id) ?? 0;
     const newBal = currentBal + delta;
     balanceByItem.set(r.item_id, newBal);
 
@@ -292,10 +323,11 @@ export async function fetchDepartmentStatement(departmentId: string, types: Tran
       item_code: r.items?.code ?? '',
       item_unit: r.items?.unit ?? '',
       warehouse_name: r.warehouses?.name ?? '—',
-      quantity: Number(r.quantity),
+      quantity,
       date: r.date,
       notes: readDablakNotes(r.notes).notes,
       balance_after: newBal,
+      direction,
     });
   }
 
@@ -399,16 +431,25 @@ export async function fetchAuditLog(_actorId: string, limit = 200): Promise<Audi
   return Array.isArray(data) ? (data as AuditLogEntry[]) : [];
 }
 
+function reportAuditFailure(error: unknown): void {
+  console.error('تعذر حفظ سجل التدقيق', error);
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('dalalek-operation-error', {
+      detail: 'تعذر حفظ سجل التدقيق. العملية تمت لكن أثر التدقيق لم يُسجل.',
+    }));
+  }
+}
+
 export async function logAudit(action: string, module: string, description: string, userName?: string, recordId?: string, oldData?: Record<string, unknown>, newData?: Record<string, unknown>): Promise<void> {
   if (inventorySessionsEnabled) {
     const { error } = await supabase.rpc('record_section_audit', {
       p_action: action, p_module: module, p_description: description,
       p_record_id: recordId ?? null, p_before: oldData ?? null, p_after: newData ?? null,
     });
-    if (error) console.error('تعذر حفظ سجل التدقيق', error.code);
+    if (error) reportAuditFailure(error);
     return;
   }
-  await supabase.from('audit_log').insert({
+  const { error } = await supabase.from('audit_log').insert({
     user_name: userName ?? null,
     action,
     module,
@@ -417,6 +458,7 @@ export async function logAudit(action: string, module: string, description: stri
     new_data: newData ?? null,
     description,
   });
+  if (error) reportAuditFailure(error);
 }
 
 // ---- Item File Upload ----

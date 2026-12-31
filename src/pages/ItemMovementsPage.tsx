@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowDownToLine, Eye, FileSpreadsheet, Printer, RefreshCw, Search } from 'lucide-react';
+import { openPrintDialog } from '@/lib/printSettings';
 import { fetchDepartments, fetchItems, fetchWarehouses, describeDatabaseError } from '@/lib/database';
 import { exportCsv, fetchItemMovements } from '@/lib/itemMovements';
 import type { ItemMovement, MovementLocation } from '@/lib/itemMovements';
@@ -12,7 +13,7 @@ import type { Item, Warehouse, Department, StockLevel } from '@/lib/supabase';
 type Props = { initialItemId?: string; onOpenVoucher: (id: string) => void };
 
 const inputClass = 'h-11 w-full min-w-0 rounded-lg border border-gray-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-gray-800 dark:text-slate-100 px-3 py-2 text-[15px] focus-visible:ring-2 focus-visible:ring-blue-500';
-const number = (n: number) => n.toLocaleString('ar-IQ', { maximumFractionDigits: 3 });
+const number = (n: number) => n.toLocaleString('ar-IQ-u-nu-latn', { maximumFractionDigits: 3 });
 const movementLabel = (row: ItemMovement) => row.event === 'adjustment' ? 'تسوية جرد'
   : row.event === 'edit' ? 'تعديل سند' : row.event === 'cancel' ? 'إلغاء سند' : voucherTypeConfig[row.transactionType]?.label ?? 'حركة سند';
 
@@ -117,7 +118,7 @@ export default function ItemMovementsPage({ initialItemId = '', onOpenVoucher }:
       <div className="flex flex-wrap gap-2">
         <button onClick={() => void load()} disabled={loading} className="px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-600 text-gray-700 dark:text-slate-200 flex items-center gap-2"><RefreshCw size={16}/>{loading ? 'جارٍ التحديث' : 'تحديث'}</button>
         {hasPermission('item_movements','export') && <button onClick={handleExport} disabled={!loaded} className="px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-600 text-gray-700 dark:text-slate-200 flex items-center gap-2"><FileSpreadsheet size={16}/>Excel / CSV</button>}
-        {hasPermission('item_movements','print') && <button onClick={() => window.print()} className="px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-600 text-gray-700 dark:text-slate-200 flex items-center gap-2"><Printer size={16}/>طباعة / حفظ PDF</button>}
+        {hasPermission('item_movements','print') && <button onClick={() => openPrintDialog()} className="px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-600 text-gray-700 dark:text-slate-200 flex items-center gap-2"><Printer size={16}/>طباعة / حفظ PDF</button>}
       </div>
     </div>
     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 bg-white dark:bg-slate-800 p-4 rounded-xl border border-gray-200 dark:border-slate-700 print:hidden">
@@ -176,6 +177,6 @@ export default function ItemMovementsPage({ initialItemId = '', onOpenVoucher }:
       </table></div>
     </div>
     <p className="text-xs text-gray-500 dark:text-slate-400 print:hidden flex gap-2"><ArrowDownToLine size={14}/>الأرصدة قبل الحركة وبعدها محسوبة لكل صنف وموقع على حدة.</p>
-    <div className="hidden print:block text-xs text-gray-600 mt-4 dark:text-slate-300">نظام الدبالك — تقرير حركة الأصناف — {new Date().toLocaleDateString('ar-IQ')}</div>
+    <div className="hidden print:block text-xs text-gray-600 mt-4 dark:text-slate-300">نظام الدبالك — تقرير حركة الأصناف — {new Date().toLocaleDateString('ar-IQ-u-nu-latn')}</div>
   </div>;
 }

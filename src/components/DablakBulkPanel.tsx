@@ -14,7 +14,7 @@ export function DablakPreview({ bundles }: {bundles: DablakFields[]}) {
   const active = Math.min(page, Math.ceil(bundles.length/pageSize)-1);
   if (!bundles.length) return null;
   return <div className="space-y-2">
-    <p className="font-bold">إجمالي الدفعة {bundles.length.toLocaleString('ar-IQ')} دبلك</p>
+    <p className="font-bold">إجمالي الدفعة {bundles.length.toLocaleString('ar-IQ-u-nu-latn')} دبلك</p>
     <div className="max-h-72 overflow-auto"><table className="w-full text-right text-sm">
       <thead className="sticky top-0 bg-blue-100 dark:bg-slate-700"><tr>{dablakFields.map(({key,label}) => <th key={key} className="p-2">{label}</th>)}</tr></thead>
       <tbody>{bundles.slice(active*pageSize,(active+1)*pageSize).map(row => <tr className="border-b border-slate-200 dark:border-slate-700" key={row.dablakNumber}>
@@ -53,33 +53,47 @@ export default function DablakBulkPanel({ items, title, routeLabel, resolveMovem
   const pending = useRef<AbortController | null>(null);
   useEffect(() => () => pending.current?.abort(), []);
   const replaceCount = replacementCount?.(itemId) ?? 0;
-  const reset=()=>{setBundles([]);setError('');};
+  const reset=()=>{
+    pending.current?.abort();
+    pending.current = null;
+    setLoading(false);
+    setBundles([]);
+    setError('');
+  };
   const fail=(error:unknown)=>setError(error instanceof Error?error.message:'تعذرت قراءة البيانات.');
   const previewRanges=async()=>{
     reset();
+    if (!itemId) { fail(new Error('اختر المادة أولًا.')); return; }
+    if (!resolveMovement) {
+      try {
+        if (numbering) {
+          const all = ranges.flatMap(r => generateDablak([{first:r.first,last:r.last.trim()||r.first}], r.paper ?? '', r.count ?? '50'));
+          validateDablakBatch(all);
+          setBundles(all);
+          return;
+        }
+        if (!continuous) throw new Error('أكد أن أرقام الأوراق المطبوعة متواصلة بين الدبالك حسب ترتيب النطاقات.');
+        const generated = generateDablak(ranges, paper, count);
+        requireBulkDablakQuantity(generated.length);
+        setBundles(generated);
+      } catch (error) { fail(error); }
+      return;
+    }
+    const request = new AbortController();
+    pending.current = request;
+    setLoading(true);
     try {
-      if (!itemId) throw new Error('اختر المادة أولًا.');
-      if (resolveMovement) {
-        const numbers = expandDablakSelection(ranges);
-        const request = new AbortController();
-        pending.current = request;
-        setLoading(true);
-        const found = await resolveMovement(itemId, numbers, request.signal);
-        if (!request.signal.aborted) setBundles(found);
-        return;
+      const numbers = expandDablakSelection(ranges);
+      const found = await resolveMovement(itemId, numbers, request.signal);
+      if (pending.current === request) setBundles(found);
+    } catch (error) {
+      if (pending.current === request) fail(error);
+    } finally {
+      if (pending.current === request) {
+        pending.current = null;
+        setLoading(false);
       }
-      if (numbering) {
-        const all = ranges.flatMap(r => generateDablak([{first:r.first,last:r.last.trim()||r.first}], r.paper ?? '', r.count ?? '50'));
-        validateDablakBatch(all);
-        setBundles(all);
-        return;
-      }
-      if (!continuous) throw new Error('أكد أن أرقام الأوراق المطبوعة متواصلة بين الدبالك حسب ترتيب النطاقات.');
-      const generated = generateDablak(ranges, paper, count);
-      requireBulkDablakQuantity(generated.length);
-      setBundles(generated);
-    } catch (error) { if (!pending.current?.signal.aborted) fail(error); }
-    finally { if (!pending.current?.signal.aborted) setLoading(false); }
+    }
   };
   const importFile=async(file:File|undefined)=>{
     reset();

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { describeDatabaseError, logAudit } from '@/lib/database';
-import { fetchItemStockLevels, notifyStockChanged, setStockThreshold } from '@/lib/stock';
+import { fetchItemStockLevels, setStockThreshold } from '@/lib/stock';
 import type { Item, StockLevel } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { useToast } from '@/components/Toast';
@@ -35,7 +35,7 @@ export default function ItemStockModal({ item, onClose }: Props) {
         setLoading(false);
       }
     })();
-  }, [item.id]);
+  }, [item.id, onClose, show]);
 
   const changedRows = levels.filter((level) => {
     const draft = drafts[level.warehouse_id] ?? '';
@@ -55,9 +55,11 @@ export default function ItemStockModal({ item, onClose }: Props) {
       return;
     }
     setSaving(true);
+    const saved: { warehouseId: string; previous: number }[] = [];
     try {
       for (const { level, value } of parsed) {
         await setStockThreshold(user.id, item.id, level.warehouse_id, value);
+        saved.push({ warehouseId: level.warehouse_id, previous: level.min_quantity ?? 0 });
       }
       if (parsed.length > 0) {
         await logAudit('update', 'items', `تعديل حدود التنبيه للصنف ${item.name}`, user.username, item.id);
@@ -66,10 +68,16 @@ export default function ItemStockModal({ item, onClose }: Props) {
         const match = parsed.find((p) => p.level.warehouse_id === level.warehouse_id);
         return match ? { ...level, min_quantity: match.value } : level;
       }));
-      if (parsed.length > 0) notifyStockChanged();
       show(parsed.length > 0 ? 'تم حفظ حدود التنبيه' : 'لا توجد تغييرات لحفظها');
     } catch (error: unknown) {
-      show(describeDatabaseError(error), 'error');
+      if (saved.length > 0) {
+        for (const row of saved) {
+          try { await setStockThreshold(user.id, item.id, row.warehouseId, row.previous); } catch { /* best effort rollback */ }
+        }
+        show(`${describeDatabaseError(error)} — حاول النظام التراجع عن التغييرات المحفوظة.`, 'error');
+      } else {
+        show(describeDatabaseError(error), 'error');
+      }
     } finally {
       setSaving(false);
     }
@@ -110,7 +118,7 @@ export default function ItemStockModal({ item, onClose }: Props) {
                     <td className="px-3 py-2 text-sm font-medium text-gray-700 dark:text-slate-300">{level.warehouse_name}</td>
                     <td className="px-3 py-2">
                       <span className={`text-sm font-bold px-2 py-0.5 rounded-full ${level.balance > 0 ? 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300' : 'bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-300'}`}>
-                        {level.balance.toLocaleString('ar')} {item.unit}
+                        {level.balance.toLocaleString('ar-u-nu-latn')} {item.unit}
                       </span>
                       {low && <span className="mr-2 text-[10px] font-medium text-amber-700 dark:text-amber-300">منخفض</span>}
                     </td>

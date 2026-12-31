@@ -6,6 +6,7 @@ import type { BalanceRow, LowStockAlert, StockLevel } from './supabase';
 export const STOCK_CHANGED_EVENT = 'stock-changed';
 
 export function notifyStockChanged(): void {
+  lowStockInFlight = null;
   window.dispatchEvent(new Event(STOCK_CHANGED_EVENT));
 }
 
@@ -81,12 +82,25 @@ async function fetchStockLevelsLegacy(): Promise<StockLevel[]> {
   return Array.from(levels.values());
 }
 
+// Balances page only shows items with a non-zero warehouse balance.
 export async function fetchBalances(): Promise<BalanceRow[]> {
   const levels = await fetchStockLevels();
   return levels.filter((l) => l.balance !== 0);
 }
 
-export async function fetchLowStockAlerts(): Promise<LowStockAlert[]> {
+let lowStockInFlight: Promise<LowStockAlert[]> | null = null;
+
+export function fetchLowStockAlerts(): Promise<LowStockAlert[]> {
+  if (!lowStockInFlight) {
+    const request = loadLowStockAlerts().finally(() => {
+      if (lowStockInFlight === request) lowStockInFlight = null;
+    });
+    lowStockInFlight = request;
+  }
+  return lowStockInFlight;
+}
+
+async function loadLowStockAlerts(): Promise<LowStockAlert[]> {
   const levels = await fetchStockLevels();
   return levels
     .filter((l) => l.min_quantity !== null && l.min_quantity > 0 && l.balance <= l.min_quantity)
@@ -139,7 +153,10 @@ export async function fetchDepartmentBalances(): Promise<DepartmentBalanceRow[]>
   const { data, error } = await supabase.rpc('read_department_balances_compact');
   if (!error) {
     if (!Array.isArray(data)) throw new Error('تعذّر قراءة أرصدة الأقسام');
-    return (data as DepartmentBalanceRow[]).map(row => ({ ...row, balance: Number(row.balance) }));
+    // Match the legacy path: only positive department balances are shown.
+    return (data as DepartmentBalanceRow[])
+      .map(row => ({ ...row, balance: Number(row.balance) }))
+      .filter(row => row.balance > 0);
   }
   if (error.code !== 'PGRST202' && error.code !== '42883') throw error;
   return fetchDepartmentBalancesLegacy();

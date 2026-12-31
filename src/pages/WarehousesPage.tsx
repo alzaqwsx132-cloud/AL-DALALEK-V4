@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Plus, Pencil, Trash2, Search, Warehouse, MapPin } from 'lucide-react';
-import { fetchWarehouses, createWarehouse, updateWarehouse, deleteWarehouse } from '@/lib/database';
+import { fetchWarehouses, createWarehouse, updateWarehouse, deleteWarehouse, logAudit } from '@/lib/database';
 import type { Warehouse as WarehouseType } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { useToast } from '@/components/Toast';
 import Modal from '@/components/Modal';
+import WarehouseContents from '@/components/WarehouseContents';
 import DablakNumberingPanel from '@/components/DablakNumberingPanel';
 import ConfirmDialog from '@/components/ConfirmDialog';
 
@@ -13,7 +14,7 @@ const emptyForm: FormData = { name: '', code: '', location: '' };
 
 export default function WarehousesPage() {
   const { show } = useToast();
-  const { hasPermission } = useAuth();
+  const { user, hasPermission } = useAuth();
   const canAdd = hasPermission('warehouses', 'add');
   const canEdit = hasPermission('warehouses', 'edit');
   const canDelete = hasPermission('warehouses', 'delete');
@@ -22,6 +23,7 @@ export default function WarehousesPage() {
   const [search, setSearch] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const [numberingOpen, setNumberingOpen] = useState(false);
+  const [viewing, setViewing] = useState<{ id: string; name: string } | null>(null);
   const [editing, setEditing] = useState<WarehouseType | null>(null);
   const [form, setForm] = useState<FormData>(emptyForm);
   const [saving, setSaving] = useState(false);
@@ -64,13 +66,15 @@ export default function WarehousesPage() {
           name: form.name.trim(),
           location: form.location.trim() || null,
         });
+        await logAudit('update', 'warehouses', `تعديل المستودع ${form.name.trim()}`, user?.username, editing.id);
         show('تم تعديل المستودع بنجاح');
       } else {
-        await createWarehouse({
+        const created = await createWarehouse({
           name: form.name.trim(),
           code: '',
           location: form.location.trim() || null,
         });
+        await logAudit('create', 'warehouses', `إضافة المستودع ${form.name.trim()}`, user?.username, created.id);
         show('تم إضافة المستودع بنجاح');
       }
       setModalOpen(false);
@@ -87,6 +91,7 @@ export default function WarehousesPage() {
     if (!canDelete || !deleteTarget) return;
     try {
       await deleteWarehouse(deleteTarget.id);
+      await logAudit('delete', 'warehouses', `حذف المستودع ${deleteTarget.name}`, user?.username, deleteTarget.id);
       show('تم حذف المستودع بنجاح');
       setDeleteTarget(null);
       await load();
@@ -102,6 +107,7 @@ export default function WarehousesPage() {
 
   return (
     <div className="space-y-6">
+      {viewing && <WarehouseContents key={viewing.id} warehouse={viewing} onClose={() => setViewing(null)} />}
       {numberingOpen && <DablakNumberingPanel warehouses={warehouses} onClose={() => setNumberingOpen(false)} />}
       <div className="flex items-center justify-between flex-wrap gap-4">
         <div>
@@ -139,7 +145,8 @@ export default function WarehousesPage() {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {filtered.map((w) => (
-            <div key={w.id} className="bg-white dark:bg-slate-800 rounded-xl border border-gray-100 dark:border-slate-700 p-5 hover:shadow-lg transition-all group">
+            <div key={w.id} onClick={(e) => { if (!(e.target as HTMLElement).closest('button')) setViewing(w); }} className="cursor-pointer bg-white dark:bg-slate-800 rounded-xl border border-gray-100 dark:border-slate-700 p-5 hover:shadow-lg transition-all group">
+              <button type="button" className="mb-3 text-sm font-bold text-blue-700 underline dark:text-blue-300" onClick={() => setViewing(w)}>عرض المحتويات</button>
               <div className="flex items-start justify-between mb-4">
                 <div className="w-12 h-12 rounded-xl bg-emerald-50 flex items-center justify-center dark:bg-emerald-950/40">
                   <Warehouse className="w-6 h-6 text-emerald-600 dark:text-emerald-300" />

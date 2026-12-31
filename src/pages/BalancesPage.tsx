@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Search, Scale, Building2, Warehouse as WarehouseIcon, TrendingUp, TrendingDown, Printer, Calendar, FileBarChart } from 'lucide-react';
+import { openPrintDialog } from '@/lib/printSettings';
 import { fetchMonthlyTransactions } from '@/lib/database';
 import { fetchBalances, fetchDepartmentBalances, STOCK_CHANGED_EVENT } from '@/lib/stock';
 import { useAuth } from '@/lib/auth';
-import { transactionTypes } from '@/lib/voucherTypes';
+import { transactionTypes, voucherTypeConfig } from '@/lib/voucherTypes';
 import { useToast } from '@/components/Toast';
 import type { TransactionType } from '@/lib/supabase';
 
@@ -48,13 +49,6 @@ const monthNames = [
   'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
 ];
 
-const typeLabels: Record<string, string> = {
-  receipt: 'استلام',
-  issue: 'صرف',
-  return: 'استرجاع',
-  transfer_wh: 'تحويل',
-};
-
 export default function BalancesPage() {
   const { show } = useToast();
   const { user, hasPermission, hasTransactionTypePermission } = useAuth();
@@ -74,8 +68,6 @@ export default function BalancesPage() {
   const [revision, setRevision] = useState(0);
   const reportKey = user?.id + '|' + viewTypes + '|' + revision;
   const [search, setSearch] = useState('');
-  const [dateFrom, setDateFrom] = useState('');
-  const [dateTo, setDateTo] = useState('');
   const [selectedMonth, setSelectedMonth] = useState<string>(() => {
     const now = new Date();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
@@ -131,7 +123,7 @@ export default function BalancesPage() {
         item_name: t.items?.name ?? '—',
         item_code: t.items?.code ?? '',
         item_unit: t.items?.unit ?? '',
-        warehouse_name: t.warehouses?.name ?? '—',
+        warehouse_name: t.warehouses?.name ?? '',
         department_name: t.departments?.name ?? null,
       })));
       setMonthlyState({ key: monthlyKey, status: 'ready' });
@@ -166,13 +158,23 @@ export default function BalancesPage() {
   const totalWarehouses = new Set(balances.map((b) => b.warehouse_id)).size;
   const totalDepts = new Set((canSeeDepartments ? deptBalances : []).map((b) => b.department_id)).size;
 
-  // Monthly report aggregation
-  const monthlyByType = {
-    receipt: monthlyTxns.filter((t) => t.transaction_type === 'receipt').reduce((s, t) => s + t.quantity, 0),
-    issue: monthlyTxns.filter((t) => t.transaction_type === 'issue').reduce((s, t) => s + t.quantity, 0),
-    return: monthlyTxns.filter((t) => t.transaction_type === 'return').reduce((s, t) => s + t.quantity, 0),
-    transfer: monthlyTxns.filter((t) => t.transaction_type === 'transfer_wh').reduce((s, t) => s + t.quantity, 0),
+  // Monthly report aggregation: keep each unit separate so different units are never summed.
+  const monthlyTotals = (types: TransactionType[]) => {
+    const byUnit = new Map<string, number>();
+    for (const t of monthlyTxns) {
+      if (!types.includes(t.transaction_type)) continue;
+      const unit = t.item_unit || '—';
+      byUnit.set(unit, (byUnit.get(unit) ?? 0) + t.quantity);
+    }
+    return [...byUnit].map(([unit, quantity]) => `${quantity.toLocaleString('ar-u-nu-latn')} ${unit}`.trim());
   };
+  const monthlyReceipt = monthlyTotals(['receipt']);
+  const monthlyIssue = monthlyTotals(['issue']);
+  const monthlyReturn = monthlyTotals(['return']);
+  const monthlyTransfer = monthlyTotals(['transfer_wh', 'transfer_dept']);
+  const renderMonthlyTotal = (lines: string[]) => monthlyReady
+    ? (lines.length ? lines.map((line) => <span key={line} className="block">{line}</span>) : '0')
+    : '—';
 
   const [yearStr, monthStr] = selectedMonth.split('-');
   const monthLabel = `${monthNames[parseInt(monthStr) - 1]} ${yearStr}`;
@@ -187,7 +189,7 @@ export default function BalancesPage() {
           <h1 className="text-2xl font-bold text-gray-800 dark:text-slate-100">الأرصدة والتقارير</h1>
           <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">أرصدة المستودعات والأقسام والتقارير الشهرية</p>
         </div>
-        {!loading && !loadError && hasPermission(tab === 'monthly' ? 'reports' : 'balances','print') && <button onClick={() => window.print()} className="flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-slate-700 border border-gray-200 dark:border-slate-600 text-gray-700 dark:text-slate-200 rounded-lg hover:bg-gray-50 dark:hover:bg-slate-600 transition-colors font-medium text-sm shadow-sm">
+        {!loading && !loadError && hasPermission(tab === 'monthly' ? 'reports' : 'balances','print') && <button onClick={() => openPrintDialog()} className="flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-slate-700 border border-gray-200 dark:border-slate-600 text-gray-700 dark:text-slate-200 rounded-lg hover:bg-gray-50 dark:hover:bg-slate-600 transition-colors font-medium text-sm shadow-sm">
           <Printer className="w-4 h-4" />
           طباعة
         </button>}
@@ -198,7 +200,7 @@ export default function BalancesPage() {
         <h1 className="text-xl font-bold text-center">
           {tab === 'warehouses' ? 'تقرير أرصدة المستودعات' : tab === 'departments' ? 'تقرير أرصدة الأقسام' : `التقرير الشهري — ${monthLabel}`}
         </h1>
-        <p className="text-sm text-center text-gray-600 dark:text-slate-300">تاريخ التقرير: {new Date().toLocaleDateString('ar-EG')}</p>
+        <p className="text-sm text-center text-gray-600 dark:text-slate-300">تاريخ التقرير: {new Date().toLocaleDateString('ar-EG-u-nu-latn')}</p>
       </div>
 
       {/* Stats */}
@@ -279,22 +281,22 @@ export default function BalancesPage() {
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-emerald-50 dark:bg-emerald-900/20 rounded-lg p-4 text-center">
               <TrendingUp className="w-5 h-5 text-emerald-600 dark:text-emerald-400 mx-auto mb-2" />
-              <p className="text-2xl font-bold text-emerald-700 dark:text-emerald-300">{monthlyReady ? monthlyByType.receipt.toLocaleString('ar') : '—'}</p>
+              <p className="text-2xl font-bold text-emerald-700 dark:text-emerald-300">{renderMonthlyTotal(monthlyReceipt)}</p>
               <p className="text-xs text-emerald-600 dark:text-emerald-400 mt-1">إجمالي الاستلام</p>
             </div>
             <div className="bg-red-50 dark:bg-red-900/20 rounded-lg p-4 text-center">
               <TrendingDown className="w-5 h-5 text-red-600 dark:text-red-400 mx-auto mb-2" />
-              <p className="text-2xl font-bold text-red-700 dark:text-red-300">{monthlyReady ? monthlyByType.issue.toLocaleString('ar') : '—'}</p>
+              <p className="text-2xl font-bold text-red-700 dark:text-red-300">{renderMonthlyTotal(monthlyIssue)}</p>
               <p className="text-xs text-red-600 dark:text-red-400 mt-1">إجمالي الصرف</p>
             </div>
             <div className="bg-blue-50 dark:bg-blue-900/20 rounded-lg p-4 text-center">
               <TrendingDown className="w-5 h-5 text-blue-600 dark:text-blue-400 mx-auto mb-2 rotate-180" />
-              <p className="text-2xl font-bold text-blue-700 dark:text-blue-300">{monthlyReady ? monthlyByType.return.toLocaleString('ar') : '—'}</p>
+              <p className="text-2xl font-bold text-blue-700 dark:text-blue-300">{renderMonthlyTotal(monthlyReturn)}</p>
               <p className="text-xs text-blue-600 dark:text-blue-400 mt-1">إجمالي الاسترجاع</p>
             </div>
             <div className="bg-slate-50 dark:bg-slate-700 rounded-lg p-4 text-center">
               <FileBarChart className="w-5 h-5 text-slate-600 dark:text-slate-300 mx-auto mb-2" />
-              <p className="text-2xl font-bold text-slate-700 dark:text-slate-200">{monthlyReady ? monthlyByType.transfer.toLocaleString('ar') : '—'}</p>
+              <p className="text-2xl font-bold text-slate-700 dark:text-slate-200">{renderMonthlyTotal(monthlyTransfer)}</p>
               <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">إجمالي التحويل</p>
             </div>
           </div>
@@ -323,7 +325,7 @@ export default function BalancesPage() {
                     <th className="px-4 py-3 text-right text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase">النوع</th>
                     <th className="px-4 py-3 text-right text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase">الصنف</th>
                     <th className="px-4 py-3 text-right text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase">الكمية</th>
-                    <th className="px-4 py-3 text-right text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase">المستودع</th>
+                    <th className="px-4 py-3 text-right text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase">الموقع</th>
                     <th className="px-4 py-3 text-right text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase">التاريخ</th>
                   </tr>
                 </thead>
@@ -339,12 +341,12 @@ export default function BalancesPage() {
                           t.transaction_type === 'return' ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300' :
                           'bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
                         }`}>
-                          {typeLabels[t.transaction_type] ?? t.transaction_type}
+                          {voucherTypeConfig[t.transaction_type]?.label ?? t.transaction_type}
                         </span>
                       </td>
                       <td className="px-4 py-3 text-sm font-medium text-gray-800 dark:text-slate-200">{t.item_name}</td>
-                      <td className="px-4 py-3 text-sm text-gray-700 dark:text-slate-300 font-medium">{t.quantity.toLocaleString('ar')} {t.item_unit}</td>
-                      <td className="px-4 py-3 text-sm text-gray-600 dark:text-slate-400">{t.warehouse_name}</td>
+                      <td className="px-4 py-3 text-sm text-gray-700 dark:text-slate-300 font-medium">{t.quantity.toLocaleString('ar-u-nu-latn')} {t.item_unit}</td>
+                      <td className="px-4 py-3 text-sm text-gray-600 dark:text-slate-400">{[t.warehouse_name, t.department_name].filter(Boolean).join(' / ') || '—'}</td>
                       <td className="px-4 py-3 text-sm text-gray-500 dark:text-slate-400">{t.date}</td>
                     </tr>
                   ))}
@@ -355,17 +357,6 @@ export default function BalancesPage() {
         </div>
       ) : (
         <>
-          {/* Date filter for warehouse/dept tabs */}
-          <div className="flex items-center gap-3 print:hidden">
-            <div className="flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-gray-400 dark:text-slate-500" />
-              <label className="text-sm text-gray-600 dark:text-slate-400">من تاريخ:</label>
-              <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className={inputClass} />
-              <label className="text-sm text-gray-600 dark:text-slate-400">إلى تاريخ:</label>
-              <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className={inputClass} />
-            </div>
-          </div>
-
           {/* Table */}
           <div className="print-table bg-white dark:bg-slate-800 print:bg-white rounded-xl border border-gray-100 dark:border-slate-700 overflow-hidden">
             {loadError ? (
@@ -405,7 +396,7 @@ export default function BalancesPage() {
                           <td className="px-6 py-3">
                             <span className={`inline-flex items-center gap-1 text-sm font-bold px-2.5 py-1 rounded-full ${b.balance > 0 ? 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300' : 'bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-300'}`}>
                               {b.balance > 0 ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
-                              {b.balance.toLocaleString('ar')} {b.item_unit}
+                              {b.balance.toLocaleString('ar-u-nu-latn')} {b.item_unit}
                             </span>
                           </td>
                         </tr>
@@ -440,7 +431,7 @@ export default function BalancesPage() {
                         <td className="px-6 py-3 text-sm text-gray-600 dark:text-slate-400"><code className="bg-gray-100 dark:bg-slate-700 px-2 py-0.5 rounded text-xs">{b.item_code}</code></td>
                         <td className="px-6 py-3">
                           <span className="inline-flex items-center gap-1 text-sm font-bold px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300">
-                            {b.balance.toLocaleString('ar')} {b.item_unit}
+                            {b.balance.toLocaleString('ar-u-nu-latn')} {b.item_unit}
                           </span>
                         </td>
                       </tr>
@@ -455,7 +446,7 @@ export default function BalancesPage() {
 
       {/* Print footer */}
       <div className="hidden print:block mt-6 text-center text-xs text-gray-500 dark:text-slate-300">
-        <p>تم إنشاء هذا التقرير بواسطة نظام إدارة المستودع — {new Date().toLocaleString('ar-EG')}</p>
+        <p>تم إنشاء هذا التقرير بواسطة نظام إدارة المستودع — {new Date().toLocaleString('ar-EG-u-nu-latn')}</p>
       </div>
     </div>
   );

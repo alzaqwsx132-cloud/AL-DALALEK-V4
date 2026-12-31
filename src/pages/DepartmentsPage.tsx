@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Plus, Pencil, Trash2, Search, Building2, FileText } from 'lucide-react';
-import { fetchDepartments, createDepartment, updateDepartment, deleteDepartment } from '@/lib/database';
+import { fetchDepartments, createDepartment, updateDepartment, deleteDepartment, logAudit } from '@/lib/database';
 import type { Department } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { useToast } from '@/components/Toast';
@@ -12,7 +12,7 @@ const emptyForm: FormData = { name: '', code: '' };
 
 export default function DepartmentsPage({ onOpenStatement }: { onOpenStatement?: (deptId: string, deptName: string) => void }) {
   const { show } = useToast();
-  const { hasPermission } = useAuth();
+  const { user, hasPermission } = useAuth();
   const canAdd = hasPermission('departments', 'add');
   const canEdit = hasPermission('departments', 'edit');
   const canDelete = hasPermission('departments', 'delete');
@@ -59,9 +59,11 @@ export default function DepartmentsPage({ onOpenStatement }: { onOpenStatement?:
     try {
       if (editing) {
         await updateDepartment(editing.id, { name: form.name.trim() });
+        await logAudit('update', 'departments', `تعديل القسم ${form.name.trim()}`, user?.username, editing.id);
         show('تم تعديل القسم بنجاح');
       } else {
-        await createDepartment({ name: form.name.trim(), code: '' });
+        const created = await createDepartment({ name: form.name.trim(), code: '' });
+        await logAudit('create', 'departments', `إضافة القسم ${form.name.trim()}`, user?.username, created.id);
         show('تم إضافة القسم بنجاح');
       }
       setModalOpen(false);
@@ -78,6 +80,7 @@ export default function DepartmentsPage({ onOpenStatement }: { onOpenStatement?:
     if (!canDelete || !deleteTarget) return;
     try {
       await deleteDepartment(deleteTarget.id);
+      await logAudit('delete', 'departments', `حذف القسم ${deleteTarget.name}`, user?.username, deleteTarget.id);
       show('تم حذف القسم بنجاح');
       setDeleteTarget(null);
       await load();

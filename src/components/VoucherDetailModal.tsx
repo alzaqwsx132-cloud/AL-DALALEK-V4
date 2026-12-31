@@ -8,7 +8,8 @@ import { useAuth } from '@/lib/auth';
 import { useToast } from '@/components/Toast';
 import Modal from '@/components/Modal';
 import { VoucherStatusBadge, VoucherTypeBadge } from '@/components/VoucherBadges';
-import { CheckCircle2, FileText, Layers, Pencil, Printer, Settings2, XCircle, X } from 'lucide-react';
+import { openPrintDialog, usePrintState } from '@/lib/printSettings';
+import { CheckCircle2, FileText, Layers, Pencil, Printer, XCircle, X } from 'lucide-react';
 
 type Props = {
   voucher: Voucher;
@@ -22,7 +23,7 @@ const btn = 'flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold di
 
 function formatDateTime(value: string | null): string {
   if (!value) return '—';
-  return new Date(value).toLocaleString('ar-IQ', { dateStyle: 'medium', timeStyle: 'short' });
+  return new Date(value).toLocaleString('ar-IQ-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' });
 }
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return <div className="rounded-lg border border-blue-100 dark:border-slate-600 bg-slate-50/60 dark:bg-slate-800 px-3 py-2.5">
@@ -37,10 +38,7 @@ export default function VoucherDetailModal({ voucher, onClose, onChanged, onEdit
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
-  const [printOptions, setPrintOptions] = useState(false);
-  const [printOrientation, setPrintOrientation] = useState<'portrait'|'landscape'>('landscape');
-  const [printNotes, setPrintNotes] = useState(true);
-  const [printHeader, setPrintHeader] = useState(true);
+  const { settings: printSettings } = usePrintState();
 
   const canView = voucher.inventory_count_id ? hasPermission('balances', 'view') : hasTransactionTypePermission(voucher.voucher_type, 'view');
   const canApprove = canView && voucher.status === 'draft' && hasPermission('transactions', 'approve');
@@ -89,10 +87,7 @@ export default function VoucherDetailModal({ voucher, onClose, onChanged, onEdit
   </div> : <div className="w-full flex flex-wrap items-center justify-between gap-3">
     <button type="button" onClick={onClose} className={`${btn} border border-slate-300 dark:border-slate-600 text-slate-800 dark:text-slate-100`}><X className="w-4 h-4"/>إغلاق</button>
     <div className="flex flex-wrap gap-2 items-center">
-      {canPrint && <>
-        <button type="button" onClick={() => setPrintOptions((v) => !v)} className={`${btn} border border-blue-200 dark:border-slate-600 text-blue-700 dark:text-blue-200`}><Settings2 className="w-4 h-4"/>إعدادات الطباعة</button>
-        <button type="button" onClick={() => window.print()} className={`${btn} bg-blue-600 hover:bg-blue-700 text-white`}><Printer className="w-4 h-4"/>طباعة</button>
-      </>}
+      {canPrint && <button type="button" onClick={() => openPrintDialog('voucher')} className={`${btn} bg-blue-600 hover:bg-blue-700 text-white`}><Printer className="w-4 h-4"/>طباعة</button>}
       {canEdit && <button type="button" disabled={busy} onClick={onEdit} className={`${btn} bg-amber-50 text-amber-800 border border-amber-200 dark:bg-slate-700 dark:text-amber-200 dark:border-amber-800`}><Pencil className="w-4 h-4"/>تعديل السند</button>}
       {canCancel && <button type="button" disabled={busy} onClick={() => setCancelling(true)} className={`${btn} bg-red-50 text-red-700 dark:bg-red-900/20 dark:text-red-300`}>إلغاء السند</button>}
       {canApprove && <button type="button" disabled={busy} onClick={handleApprove} className={`${btn} bg-green-700 text-white`}><CheckCircle2 className="w-4 h-4"/>{busy ? 'جاري الاعتماد...' : 'اعتماد السند'}</button>}
@@ -106,15 +101,8 @@ export default function VoucherDetailModal({ voucher, onClose, onChanged, onEdit
     ...(hasDablak ? dablakFields.map(field => field.label) : []), 'الملاحظات'];
 
   return <Modal open wide variant="voucher" onClose={onClose} title={`إدارة السندات — عرض سند ${voucher.voucher_number}`} footer={footer}>
-    {canPrint && <style>{`@media print { @page { size: A4 ${printOrientation}; margin: 12mm; } }`}</style>}
     <div className={`voucher-v3-detail-view space-y-4 text-slate-900 dark:text-slate-100 ${canPrint ? 'voucher-v3-print' : 'print:hidden'}`} dir="rtl" data-voucher-type={voucher.voucher_type}>
-      {printOptions && canPrint && <div className="voucher-v3-print-options flex flex-wrap gap-4 p-3 bg-blue-50 dark:bg-slate-700 rounded-lg text-slate-900 dark:text-slate-100 text-sm">
-        <label>اتجاه الورقة <select value={printOrientation} onChange={(e) => setPrintOrientation(e.target.value as 'portrait'|'landscape')} className={inputClass}><option value="landscape">أفقي A4</option><option value="portrait">عمودي A4</option></select></label>
-        <label className="flex items-center gap-2"><input type="checkbox" checked={printNotes} onChange={(e) => setPrintNotes(e.target.checked)}/>طباعة الملاحظات</label>
-        <label className="flex items-center gap-2"><input type="checkbox" checked={printHeader} onChange={(e) => setPrintHeader(e.target.checked)}/>طباعة الترويسة</label>
-        <p className="self-end text-xs">حجم خط العناوين 16، التفاصيل 14</p>
-      </div>}
-      <div className={printHeader ? '' : 'voucher-v3-no-print-header'}>
+      <div className={printSettings.header ? '' : 'voucher-v3-no-print-header'}>
         <h3 className="hidden print:block font-bold mb-2">{typeLabel} — {voucher.voucher_number}</h3>
         <div className="flex flex-wrap items-center gap-2 mb-3"><VoucherTypeBadge type={voucher.voucher_type}/><VoucherStatusBadge status={voucher.status}/><span className="text-sm text-blue-800 dark:text-blue-200 font-bold">{typeLabel}</span></div>
         <dl className="grid grid-cols-2 lg:grid-cols-4 gap-2">
@@ -150,7 +138,7 @@ export default function VoucherDetailModal({ voucher, onClose, onChanged, onEdit
         <div className="p-3 border border-blue-100 dark:border-slate-600 dark:bg-slate-800 rounded-lg"><h3 className="font-bold flex items-center gap-2"><Layers className="w-4 h-4 text-blue-600 dark:text-blue-300"/>ملخص الحركة</h3>
           <p className="mt-2 text-sm">عدد المواد: <strong>{voucher.lines.length}</strong></p><p className="text-xs text-slate-500 dark:text-slate-300">الكميات تُعرض بوحدة كل مادة، ولا تُجمع كميات مواد مختلفة.</p>
         </div>
-        <div className={`p-3 border border-blue-100 dark:border-slate-600 dark:bg-slate-800 rounded-lg ${printNotes ? '' : 'print:hidden'}`}><h3 className="font-bold flex items-center gap-2"><FileText className="w-4 h-4 text-blue-600 dark:text-blue-300"/>ملاحظات السند</h3><p className="mt-2 text-sm whitespace-pre-wrap">{voucher.notes || '—'}</p></div>
+        <div className={`p-3 border border-blue-100 dark:border-slate-600 dark:bg-slate-800 rounded-lg ${printSettings.voucherNotes ? '' : 'print:hidden'}`}><h3 className="font-bold flex items-center gap-2"><FileText className="w-4 h-4 text-blue-600 dark:text-blue-300"/>ملاحظات السند</h3><p className="mt-2 text-sm whitespace-pre-wrap">{voucher.notes || '—'}</p></div>
       </div>
       {cancelling && <div className="voucher-v3-print-options"><label className="field-label">سبب الإلغاء</label><textarea rows={2} className={inputClass} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="اكتب سبب الإلغاء (مطلوب)"/></div>}
     </div>

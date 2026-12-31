@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, Printer, TrendingUp, TrendingDown } from 'lucide-react';
+import { openPrintDialog } from '@/lib/printSettings';
 import { fetchDepartmentStatement, fetchDepartments } from '@/lib/database';
 import type { DepartmentStatement, Department, TransactionType } from '@/lib/supabase';
 import { transactionTypes, voucherTypeConfig } from '@/lib/voucherTypes';
@@ -69,7 +70,9 @@ export default function DepartmentStatementPage({
 
   const totalIssued = statements.filter((s) => s.transaction_type === 'issue').reduce((sum, s) => sum + s.quantity, 0);
   const totalReturned = statements.filter((s) => s.transaction_type === 'return').reduce((sum, s) => sum + s.quantity, 0);
-  const netBalance = totalIssued - totalReturned;
+  const transferIn = statements.filter((s) => s.transaction_type === 'transfer_dept' && s.direction === 'in').reduce((sum, s) => sum + s.quantity, 0);
+  const transferOut = statements.filter((s) => s.transaction_type === 'transfer_dept' && s.direction === 'out').reduce((sum, s) => sum + s.quantity, 0);
+  const netBalance = totalIssued - totalReturned + transferIn - transferOut;
 
   return (
     <div className="space-y-6">
@@ -95,7 +98,7 @@ export default function DepartmentStatementPage({
             ))}
           </select>
           {hasPermission('departments','print') && <button
-            onClick={() => window.print()}
+            onClick={() => openPrintDialog()}
             className="flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-slate-700 border border-gray-200 dark:border-slate-600 text-gray-700 dark:text-slate-200 rounded-lg hover:bg-gray-50 dark:hover:bg-slate-600 transition-colors font-medium text-sm shadow-sm"
           >
             <Printer className="w-4 h-4" />
@@ -111,7 +114,7 @@ export default function DepartmentStatementPage({
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-xl font-bold text-gray-800 dark:text-slate-100">كشف حساب قسم: {selectedName}</h2>
-              <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">تاريخ التقرير: {new Date().toLocaleDateString('ar-EG')}</p>
+              <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">تاريخ التقرير: {new Date().toLocaleDateString('ar-EG-u-nu-latn')}</p>
             </div>
             <div className="text-left">
               <p className="text-sm font-medium text-gray-600 dark:text-slate-300">نظام إدارة المستودع</p>
@@ -126,18 +129,18 @@ export default function DepartmentStatementPage({
             <div className="flex items-center justify-center mb-2">
               <TrendingUp className="w-5 h-5 text-emerald-600 dark:text-emerald-300" />
             </div>
-            <p className="text-2xl font-bold text-emerald-700 dark:text-emerald-300">{totalIssued.toLocaleString('ar')}</p>
+            <p className="text-2xl font-bold text-emerald-700 dark:text-emerald-300">{totalIssued.toLocaleString('ar-u-nu-latn')}</p>
             <p className="text-xs text-emerald-600 mt-1 dark:text-emerald-300">إجمالي المصروف</p>
           </div>
           <div className="bg-blue-50 rounded-lg p-4 text-center dark:bg-blue-950/40">
             <div className="flex items-center justify-center mb-2">
               <TrendingDown className="w-5 h-5 text-blue-600 dark:text-blue-300" />
             </div>
-            <p className="text-2xl font-bold text-blue-700 dark:text-blue-300">{totalReturned.toLocaleString('ar')}</p>
+            <p className="text-2xl font-bold text-blue-700 dark:text-blue-300">{totalReturned.toLocaleString('ar-u-nu-latn')}</p>
             <p className="text-xs text-blue-600 mt-1 dark:text-blue-300">إجمالي المسترجع</p>
           </div>
           <div className="bg-slate-50 rounded-lg p-4 text-center dark:bg-slate-800">
-            <p className="text-2xl font-bold text-slate-700 dark:text-slate-100">{netBalance.toLocaleString('ar')}</p>
+            <p className="text-2xl font-bold text-slate-700 dark:text-slate-100">{netBalance.toLocaleString('ar-u-nu-latn')}</p>
             <p className="text-xs text-slate-600 mt-1 dark:text-slate-300">الرصيد الحالي</p>
           </div>
         </div>
@@ -182,7 +185,7 @@ export default function DepartmentStatementPage({
                       <td className="px-4 py-3 text-sm font-medium text-gray-800 dark:text-slate-100">{s.item_name}</td>
                       <td className="px-4 py-3 text-sm text-gray-600 dark:text-slate-300">{s.warehouse_name}</td>
                       <td className="px-4 py-3 text-sm text-gray-700 font-medium dark:text-slate-100">{s.quantity} {s.item_unit}</td>
-                      <td className="px-4 py-3 text-sm font-bold text-gray-800 dark:text-slate-100">{s.balance_after.toLocaleString('ar')} {s.item_unit}</td>
+                      <td className="px-4 py-3 text-sm font-bold text-gray-800 dark:text-slate-100">{s.balance_after.toLocaleString('ar-u-nu-latn')} {s.item_unit}</td>
                       <td className="px-4 py-3 text-xs text-gray-400 max-w-[150px] truncate dark:text-slate-300">{s.notes ?? '—'}</td>
                     </tr>
                   ))}

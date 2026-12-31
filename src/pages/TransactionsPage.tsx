@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Plus, Search, Printer, Eye, Pencil } from 'lucide-react';
+import { openPrintDialog } from '@/lib/printSettings';
 import { fetchItems, fetchWarehouses, fetchDepartments, describeDatabaseError } from '@/lib/database';
 import { fetchVoucherById, fetchVoucherListSummaries, type VoucherListSummary, type VoucherMaterialSummary } from '@/lib/vouchers';
 import { transactionTypes, voucherTypeConfig } from '@/lib/voucherTypes';
@@ -19,8 +20,8 @@ const statusTabs: { key: 'all' | VoucherStatus; label: string }[] = [
   { key: 'cancelled', label: 'ملغاة' },
 ];
 
-const dateTime = new Intl.DateTimeFormat('ar-IQ', { dateStyle: 'short', timeStyle: 'short' });
-const formatQuantity = new Intl.NumberFormat('ar-IQ', { maximumFractionDigits: 10 });
+const dateTime = new Intl.DateTimeFormat('ar-IQ-u-nu-latn', { dateStyle: 'short', timeStyle: 'short' });
+const formatQuantity = new Intl.NumberFormat('ar-IQ-u-nu-latn', { maximumFractionDigits: 10 });
 const pageSize = 25;
 const inputClass = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100';
 const headClass = 'whitespace-nowrap px-3 py-3 text-right text-xs font-semibold text-slate-600 dark:text-slate-200';
@@ -167,7 +168,7 @@ export default function TransactionsPage() {
     <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
       <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">السندات</h1>
       <div className="flex items-center gap-2">
-        {printable.length > 0 && !loading && !loadError && <button type="button" onClick={() => window.print()} className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm text-slate-700 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100"><Printer className="h-4 w-4" />طباعة القائمة</button>}
+        {printable.length > 0 && !loading && !loadError && <button type="button" onClick={() => openPrintDialog()} className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm text-slate-700 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100"><Printer className="h-4 w-4" />طباعة القائمة</button>}
         {canAdd && <button type="button" onClick={() => void beginAdd()} disabled={addingLoading} className="disabled:opacity-60 flex items-center gap-2 rounded-lg bg-slate-700 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 dark:bg-blue-700 dark:hover:bg-blue-800"><Plus className="h-4 w-4" />{addingLoading ? 'جاري فتح النموذج…' : 'إضافة سند'}</button>}
       </div>
     </div>
@@ -233,7 +234,7 @@ export default function TransactionsPage() {
               const { from, to } = voucherLocations(v.voucher_type, v);
               const summary = summarizeLines(v.materials);
               const shownOnPage = index >= pageStart && index < pageStart + pageSize;
-              return <tr key={v.id} className={`text-sm hover:bg-slate-50 dark:hover:bg-slate-700/40 ${shownOnPage ? '' : 'hidden'} ${canPrint(v) ? 'print:table-row' : 'print:hidden'}`}>
+              return <tr key={v.id} className={`text-sm hover:bg-slate-50 dark:hover:bg-slate-700/40 ${shownOnPage ? '' : 'page-offscreen-row'} ${canPrint(v) ? 'print:table-row' : 'print:hidden'}`}>
                 <td className="px-3 py-2.5 whitespace-nowrap"><bdi dir="ltr" className="block font-mono font-semibold">{v.voucher_number}</bdi>
                   <bdi dir="ltr" className="block text-xs text-slate-500 dark:text-slate-300">{v.voucher_date}</bdi>
                 </td>
