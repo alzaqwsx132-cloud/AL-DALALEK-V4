@@ -420,9 +420,9 @@ export default function VoucherFormModal({ items, warehouses, departments, onClo
               return <tr key={line.rowId} className="border-t border-blue-100 dark:border-slate-700 odd:bg-white even:bg-blue-50/70 dark:odd:bg-slate-900 dark:even:bg-slate-800">
                 <td className="p-2 font-bold text-slate-800 dark:text-slate-100">{index + 1}</td><td className="p-2 font-mono text-xs text-slate-800 dark:text-slate-200" dir="ltr">{item?.code ?? '—'}</td>
                 <td className="p-2"><select value={line.item_id} onChange={(e) => updateLine(index, { item_id: e.target.value, previousLineId: undefined, serialSource: undefined })} className={inputClass}><option value="">اختر المادة</option>{options.map((i) => <option key={i.id} value={i.id}>{i.name} — {i.code}</option>)}</select>
-                  {currentType === 'issue' && !voucher && item && form.warehouse_id && <DablakIssuePicker key={form.warehouse_id+item.id} warehouseId={form.warehouse_id} itemId={item.id}
+                  {currentType === 'issue' &&  item && form.warehouse_id && <DablakIssuePicker key={form.warehouse_id+item.id} warehouseId={form.warehouse_id} itemId={item.id}
                     onPick={fields=>updateLine(index,{...fields,quantity:'1',serialSource:sourceKey})}/>}
-                  {currentType === 'return' && !voucher && item && form.department_id && <DablakIssuePicker fromDepartment key={form.department_id+item.id} warehouseId={form.department_id} itemId={item.id}
+                  {currentType === 'return' &&  item && form.department_id && <DablakIssuePicker fromDepartment key={form.department_id+item.id} warehouseId={form.department_id} itemId={item.id}
                     onPick={fields=>updateLine(index,{...fields,quantity:'1',serialSource:sourceKey})}/>}
                 </td>
                 <td className="p-2 text-slate-700 dark:text-slate-200">{requiresWarehouse ? warehouses.find(w => w.id === lineLocations.warehouse_id)?.name ?? '—' : departments.find(d => d.id === lineLocations.department_id)?.name ?? '—'}</td>
