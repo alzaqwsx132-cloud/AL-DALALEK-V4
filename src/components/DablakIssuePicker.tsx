@@ -1,9 +1,17 @@
 import { useState } from 'react';
 import { fetchDablakForIssue } from '@/lib/vouchers';
 import type { DablakFields } from '@/lib/dablak';
+import { supabase } from '@/lib/supabase';
 
-export default function DablakIssuePicker({ itemId, warehouseId, onPick }: {
-  itemId: string; warehouseId: string; onPick:(fields: DablakFields)=>void;
+async function fetchDepartmentDablak(itemId: string, departmentId: string, filter: string): Promise<DablakFields[]> {
+  const { data, error } = await supabase.rpc('dablak_available_for_return', { p_item: itemId, p_department: departmentId, p_number: filter.trim() || null });
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as { dablak_number: string; serial_from: string; serial_to: string }[])
+    .map(row => ({ dablakNumber: row.dablak_number, serialFrom: row.serial_from, serialTo: row.serial_to }));
+}
+
+export default function DablakIssuePicker({ itemId, warehouseId, onPick, fromDepartment }: {
+  itemId: string; warehouseId: string; fromDepartment?: boolean; onPick:(fields: DablakFields)=>void;
 }) {
   const [open,setOpen]=useState(false);
   const [number,setNumber]=useState('');
@@ -13,7 +21,7 @@ export default function DablakIssuePicker({ itemId, warehouseId, onPick }: {
   const search=async(filter:string)=>{
     setBusy(true);
     setError('');
-    try { setRows(await fetchDablakForIssue(itemId,warehouseId,filter)); }
+    try { setRows(await (fromDepartment?fetchDepartmentDablak:fetchDablakForIssue)(itemId,warehouseId,filter)); }
     catch(error) { setRows([]); setError(error instanceof Error?error.message:'تعذّر تحميل الدبالك المتاحة.'); }
     finally { setBusy(false); }
   };
