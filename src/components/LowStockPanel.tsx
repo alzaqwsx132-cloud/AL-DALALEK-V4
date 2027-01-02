@@ -22,10 +22,10 @@ function AlertRow({ alert }: { alert: LowStockAlert }) {
         <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">
           الرصيد في المستودع:{' '}
           <span className={`font-bold ${out ? 'text-red-600 dark:text-red-400' : 'text-amber-700 dark:text-amber-300'}`}>
-            {alert.balance.toLocaleString('ar')} {alert.item_unit}
+            {alert.balance.toLocaleString('ar-u-nu-latn')} {alert.item_unit}
           </span>
           <span className="mx-1 text-gray-300 dark:text-slate-600">|</span>
-          حد التنبيه: {alert.min_quantity.toLocaleString('ar')} {alert.item_unit}
+          حد التنبيه: {alert.min_quantity.toLocaleString('ar-u-nu-latn')} {alert.item_unit}
         </p>
       </div>
       <span className={`text-xs font-bold px-2.5 py-1 rounded-full shrink-0 ${out ? 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300' : 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'}`}>

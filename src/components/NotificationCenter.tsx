@@ -13,7 +13,7 @@ const deviceStatus = (): DeviceStatus => supported() ? Notification.permission :
 async function sendDeviceNotice(body: string, tag: string) {
   if (!supported() || Notification.permission !== 'granted') return false;
   const title = 'إدارة الدبالك';
-  const options: NotificationOptions = { body, tag, lang: 'ar-IQ', dir: 'rtl' };
+  const options: NotificationOptions = { body, tag, lang: 'ar-IQ-u-nu-latn', dir: 'rtl' };
   if ('serviceWorker' in navigator) {
     try {
       const base = new URL(import.meta.env.BASE_URL, window.location.origin);
@@ -156,7 +156,7 @@ export default function NotificationCenter({ canSeeStock, onStockCount, onOpenBa
   };
   const unread = errors.filter(e => !e.read).length;
   const count = (canSeeStock ? stock.length : 0) + unread;
-  const dateLabel = (time: number) => new Date(time).toLocaleString('ar-IQ', { timeZone: 'Asia/Baghdad' });
+  const dateLabel = (time: number) => new Date(time).toLocaleString('ar-IQ-u-nu-latn', { timeZone: 'Asia/Baghdad' });
 
   return (
     <div ref={root} className="relative shrink-0 print:hidden" dir="rtl">

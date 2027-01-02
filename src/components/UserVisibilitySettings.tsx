@@ -14,8 +14,8 @@ function ScopeField({ title, options, value, onChange }: {
   title: string; options: Option[]; value: Scope; onChange: (scope: Scope) => void;
 }) {
   const [search, setSearch] = useState('');
-  const query = search.trim().toLocaleLowerCase('ar');
-  const visible = options.filter(row => `${row.name} ${row.code}`.toLocaleLowerCase('ar').includes(query));
+  const query = search.trim().toLocaleLowerCase('ar-u-nu-latn');
+  const visible = options.filter(row => `${row.name} ${row.code}`.toLocaleLowerCase('ar-u-nu-latn').includes(query));
   return (
     <fieldset className="min-w-0 rounded-xl border border-slate-200 p-3 dark:border-slate-600">
       <legend className="px-1 text-sm font-bold">{title}</legend>
@@ -37,7 +37,7 @@ function ScopeField({ title, options, value, onChange }: {
           </label></li>)}
         </ul>
         {visible.length === 0 && <p className="py-2 text-sm">لا توجد نتائج مطابقة.</p>}
-        <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">المحدد: {value.ids.length.toLocaleString('ar-IQ')}</p>
+        <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">المحدد: {value.ids.length.toLocaleString('ar-IQ-u-nu-latn')}</p>
       </div>}
     </fieldset>
   );
