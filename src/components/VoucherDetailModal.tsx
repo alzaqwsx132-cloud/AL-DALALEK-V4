@@ -130,7 +130,7 @@ export default function VoucherDetailModal({ voucher, onClose, onChanged, onEdit
             <td className="p-3">{voucher.warehouses?.name ?? (voucher.voucher_type === 'transfer_dept' ? 'رصيد القسم' : '—')}</td>
             <td className="p-3 font-bold">{voucher.inventory_count_id ? (line.transaction_type === 'issue' ? '−' : '+') : ''}{Number(line.quantity)}</td><td className="p-3">{line.items?.unit ?? '—'}</td>
             {hasDablak && dablakFields.map(({ key }) => <td key={key} className="p-3 text-center"><bdi dir="ltr">{dablak?.[key] ?? '—'}</bdi></td>)}
-            <td className="p-3 whitespace-pre-wrap">{notes ?? '—'}</td>
+            <td className="p-3 whitespace-pre-wrap [overflow-wrap:anywhere] min-w-[120px]">{notes ?? '—'}</td>
           </tr>)}</tbody>
         </table>
       </div>
@@ -138,7 +138,7 @@ export default function VoucherDetailModal({ voucher, onClose, onChanged, onEdit
         <div className="p-3 border border-blue-100 dark:border-slate-600 dark:bg-slate-800 rounded-lg"><h3 className="font-bold flex items-center gap-2"><Layers className="w-4 h-4 text-blue-600 dark:text-blue-300"/>ملخص الحركة</h3>
           <p className="mt-2 text-sm">عدد المواد: <strong>{voucher.lines.length}</strong></p><p className="text-xs text-slate-500 dark:text-slate-300">الكميات تُعرض بوحدة كل مادة، ولا تُجمع كميات مواد مختلفة.</p>
         </div>
-        <div className={`p-3 border border-blue-100 dark:border-slate-600 dark:bg-slate-800 rounded-lg ${printSettings.voucherNotes ? '' : 'print:hidden'}`}><h3 className="font-bold flex items-center gap-2"><FileText className="w-4 h-4 text-blue-600 dark:text-blue-300"/>ملاحظات السند</h3><p className="mt-2 text-sm whitespace-pre-wrap">{voucher.notes || '—'}</p></div>
+        <div className={`[overflow-wrap:anywhere] min-w-0 p-3 border border-blue-100 dark:border-slate-600 dark:bg-slate-800 rounded-lg ${printSettings.voucherNotes ? '' : 'print:hidden'}`}><h3 className="font-bold flex items-center gap-2"><FileText className="w-4 h-4 text-blue-600 dark:text-blue-300"/>ملاحظات السند</h3><p className="mt-2 text-sm whitespace-pre-wrap">{voucher.notes || '—'}</p></div>
       </div>
       {cancelling && <div className="voucher-v3-print-options"><label className="field-label">سبب الإلغاء</label><textarea rows={2} className={inputClass} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="اكتب سبب الإلغاء (مطلوب)"/></div>}
     </div>

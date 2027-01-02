@@ -171,7 +171,7 @@ export default function ItemMovementsPage({ initialItemId = '', onOpenVoucher }:
             <td className="p-3 whitespace-nowrap tabular-nums font-bold text-rose-700 dark:text-rose-300">{r.change < 0 ? number(-r.change) : '—'}</td>
             <td className="p-3 whitespace-nowrap tabular-nums font-bold">{running.has(r.id) ? number(running.get(r.id)!.opening) : '—'}</td>
             <td className="p-3 whitespace-nowrap tabular-nums font-bold">{running.has(r.id) ? number(running.get(r.id)!.closing) : '—'}</td>
-            <td className="p-3">{r.user || '—'}</td><td className="p-3">{r.notes || '—'}</td>
+            <td className="p-3">{r.user || '—'}</td><td className="p-3 max-w-[220px] whitespace-pre-wrap [overflow-wrap:anywhere]">{r.notes || '—'}</td>
             <td className="p-3 print:hidden">{(r.event === 'adjustment' ? hasPermission('item_movements','view') : hasTransactionTypePermission(r.transactionType,'view')) && <button title="فتح السند" onClick={() => onOpenVoucher(r.voucherId)} className="inline-flex whitespace-nowrap items-center gap-1.5 rounded-md px-2.5 py-1.5 font-semibold text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-slate-600"><Eye size={16}/>فتح السند</button>}</td>
           </tr>)}</tbody>
       </table></div>

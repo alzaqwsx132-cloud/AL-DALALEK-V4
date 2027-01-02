@@ -190,7 +190,7 @@ export default function DepartmentStatementPage({
                       <td className="px-4 py-3 text-sm text-gray-600 dark:text-slate-300">{s.warehouse_name}</td>
                       <td className="px-4 py-3 text-sm text-gray-700 font-medium dark:text-slate-100">{s.quantity} {s.item_unit}</td>
                       <td className="px-4 py-3 text-sm font-bold text-gray-800 dark:text-slate-100">{s.balance_after.toLocaleString('ar-u-nu-latn')} {s.item_unit}</td>
-                      <td className="px-4 py-3 text-xs text-gray-400 max-w-[150px] truncate dark:text-slate-300">{s.notes ?? '—'}</td>
+                      <td className="px-4 py-3 text-xs text-gray-400 max-w-[220px] whitespace-pre-wrap [overflow-wrap:anywhere] dark:text-slate-300">{s.notes ?? '—'}</td>
                     </tr>
                   ))}
                 </tbody>
