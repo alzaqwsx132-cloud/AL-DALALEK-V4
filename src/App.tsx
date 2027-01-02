@@ -312,6 +312,7 @@ function AppContent() {
               departmentId={statementDeptId}
               departmentName={statementDeptName}
               onBack={() => navigate('departments')}
+              onOpenVoucher={openVoucher}
             />
           )}
           {page === 'users' && <UsersPage />}

@@ -57,6 +57,7 @@ export type Item = {
 
 export type DepartmentStatement = {
   id: string;
+  voucher_id?: string | null;
   transaction_number: string;
   transaction_type: TransactionType;
   item_name: string;

@@ -243,6 +243,7 @@ export async function fetchDepartmentStatement(departmentId: string, types: Tran
   type RawStatementRow = {
     id: string;
     transaction_number: string;
+    voucher_id: string | null;
     transaction_type: TransactionType;
     item_id: string;
     department_id: string | null;
@@ -262,6 +263,7 @@ export async function fetchDepartmentStatement(departmentId: string, types: Tran
       .select(`
         id,
         transaction_number,
+        voucher_id,
         transaction_type,
         item_id,
         department_id,
@@ -318,6 +320,7 @@ export async function fetchDepartmentStatement(departmentId: string, types: Tran
     statements.push({
       id: r.id,
       transaction_number: r.transaction_number,
+      voucher_id: r.voucher_id,
       transaction_type: r.transaction_type,
       item_name: r.items?.name ?? '—',
       item_code: r.items?.code ?? '',

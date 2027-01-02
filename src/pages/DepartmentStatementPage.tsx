@@ -20,10 +20,12 @@ export default function DepartmentStatementPage({
   departmentId,
   departmentName,
   onBack,
+  onOpenVoucher,
 }: {
   departmentId: string;
   departmentName: string;
   onBack: () => void;
+  onOpenVoucher: (voucherId: string) => void;
 }) {
   const { show } = useToast();
   const { hasPermission, hasTransactionTypePermission } = useAuth();
@@ -175,7 +177,9 @@ export default function DepartmentStatementPage({
                   {statements.map((s, idx) => (
                     <tr key={s.id} className="table-row transition-colors">
                       <td className="px-4 py-3 text-sm text-gray-400 dark:text-slate-300">{idx + 1}</td>
-                      <td className="px-4 py-3 text-xs text-gray-500 font-mono dark:text-slate-300">{s.transaction_number}</td>
+                      <td className="px-4 py-3 text-xs text-gray-500 font-mono dark:text-slate-300">{s.voucher_id
+                        ? <button type="button" title="فتح السند" className="font-mono text-blue-700 underline dark:text-blue-300 print:no-underline" onClick={() => onOpenVoucher(s.voucher_id!)}>{s.transaction_number}</button>
+                        : s.transaction_number}</td>
                       <td className="px-4 py-3 text-sm text-gray-600 dark:text-slate-300">{s.date}</td>
                       <td className="px-4 py-3">
                         <span className={`text-xs font-semibold ${voucherTypeConfig[s.transaction_type]?.color ?? ''} ${statementPrintTypeColor[s.transaction_type] ?? ''}`}>
